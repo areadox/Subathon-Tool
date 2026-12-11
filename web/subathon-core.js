@@ -167,6 +167,60 @@
     return null;
   }
 
+  // ---------- Windows-Programm "Subathon-Tool" ----------
+  // Werden die Seiten vom Programm ausgeliefert (http://127.0.0.1:8095/…), läuft der Austausch
+  // zwischen Overlay und Dock direkt über das Programm – ohne Streamer.bot-Action.
+  async function api(path, body) {
+    const opts = body === undefined ? { cache: "no-store" }
+      : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true };
+    const r = await fetch(path, opts);
+    if (!r.ok) throw new Error(path + ": HTTP " + r.status);
+    return r.json();
+  }
+  const App = {
+    info: null,
+    async detect() {
+      if (!/^https?:$/.test(location.protocol)) return null;
+      try {
+        const j = await api("/api/info");
+        this.info = j && j.app === "subathon-tool" ? j : null;
+      } catch { this.info = null; }
+      return this.info;
+    },
+    config() { return api("/api/config"); },
+    saveConfig(c) { return api("/api/config", c); },
+    state() { return api("/api/state"); },
+    saveState(obj) { return api("/api/state", obj).catch(() => {}); },
+  };
+
+  // Bus: über das Programm (Server-Sent Events) oder über die Streamer.bot-Action "Subathon Bus"
+  class Bus {
+    constructor() { this.app = false; this.sb = null; this.handlers = []; this.open = false; this.onOpen = null; }
+    useApp() {
+      this.app = true;
+      const es = new EventSource("/api/bus"); // verbindet sich bei Abbruch selbst neu
+      es.onopen = () => { this.open = true; if (this.onOpen) this.onOpen(); };
+      es.onerror = () => { this.open = false; };
+      es.onmessage = (e) => this.feed({ data: e.data });
+    }
+    ready() { return this.app ? this.open : !!(this.sb && this.sb.ready); }
+    send(payload) {
+      if (this.app) {
+        const msg = Object.assign({ subathon: 1, _id: busSenderId + "-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6), _from: busSenderId }, payload);
+        fetch("/api/bus", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(msg) }).catch(() => {});
+        return true;
+      }
+      return this.sb && this.sb.ready ? busSend(this.sb, payload) : false;
+    }
+    // true, wenn die Nachricht ein Bus-Paket war
+    feed(msg) {
+      const p = busExtract(msg);
+      if (p) this.handlers.forEach((h) => h(p));
+      return !!p;
+    }
+    on(h) { this.handlers.push(h); }
+  }
+
   // ---------- Zeit-Hilfen ----------
   // Akzeptiert: "10m", "1h30m", "90s", "2h", "1:30:00", "45:00", "5" (= Minuten), "1,5h"
   function parseDuration(input) {
@@ -215,9 +269,24 @@
       port: parseInt(p.get("port") || "8080", 10),
       endpoint: p.get("endpoint") || "/",
       password: p.get("password") || "",
+      fromUrl: p.has("host") || p.has("port") || p.has("password") || p.has("endpoint"),
       raw: p,
     };
   }
 
-  global.Subathon = { SBClient, busSend, busExtract, parseDuration, formatDuration, formatAdd, urlParams, sha256b64, BUS_ACTION };
+  // Streamer.bot-Verbindung: URL-Parameter haben Vorrang, sonst die Einstellungen des Programms
+  async function sbSettings(params) {
+    if (params.fromUrl || !App.info) return params;
+    try {
+      const c = await App.config();
+      return Object.assign({}, params, {
+        host: c.sbHost || params.host,
+        port: parseInt(c.sbPort, 10) || params.port,
+        endpoint: c.sbEndpoint || params.endpoint,
+        password: c.sbPassword || "",
+      });
+    } catch { return params; }
+  }
+
+  global.Subathon = { SBClient, Bus, App, busSend, busExtract, parseDuration, formatDuration, formatAdd, urlParams, sbSettings, sha256b64, BUS_ACTION };
 })(window);

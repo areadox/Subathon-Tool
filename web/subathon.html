@@ -132,15 +132,24 @@ function freshState(config) {
 }
 let config = Object.assign({}, DEFAULT_CONFIG);
 let state;
-try {
-  const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
-  if (saved && saved.state) { config = Object.assign(config, saved.config || {}); state = saved.state; }
-if (config.placeholder === "??:??:??") config.placeholder = DEFAULT_CONFIG.placeholder; // alter Standard
-} catch {}
+let savedAt = 0;
+function adopt(saved) {
+  if (!saved || !saved.state) return false;
+  config = Object.assign({}, DEFAULT_CONFIG, saved.config || {});
+  if (config.placeholder === "??:??:??") config.placeholder = DEFAULT_CONFIG.placeholder; // alter Standard
+  state = saved.state;
+  savedAt = saved.savedAt || 0;
+  return true;
+}
+try { adopt(JSON.parse(localStorage.getItem(STORE_KEY) || "null")); } catch {}
 if (!state) state = freshState(config);
 
+// Gesichert wird im Browserspeicher und – wenn das Subathon-Tool-Programm läuft – zusätzlich als Datei
 function save() {
-  try { localStorage.setItem(STORE_KEY, JSON.stringify({ config, state })); } catch {}
+  savedAt = Date.now();
+  const data = { config, state, savedAt };
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(data)); } catch {}
+  if (S.App.info && !P.get("id")) S.App.saveState(data);
 }
 function remaining() {
   return state.status === "running" ? Math.max(0, state.endsAt - Date.now()) : state.remainingMs;
@@ -321,12 +330,14 @@ function onChat(d) {
 }
 
 // ---------- Bus (Dock) ----------
-let client;
+const bus = new S.Bus();
+let sbStatus = "connecting";
 function broadcast() {
-  if (client && client.ready) S.busSend(client, { type: "state", state: Object.assign({}, state, { followed: undefined, now: Date.now() }), config });
+  if (bus.ready()) bus.send({ type: "state", state: Object.assign({}, state, { followed: undefined, now: Date.now() }), config, sb: sbStatus });
 }
 function onBus(p) {
-  if (p.type === "sync") broadcast();
+  if (p.type === "reload") location.reload();
+  else if (p.type === "sync") broadcast();
   else if (p.type === "cmd") command(p.cmd, p.arg);
 }
 
@@ -387,22 +398,39 @@ render();
 
 // ---------- Verbindung ----------
 const connEl = document.getElementById("conn");
-client = new S.SBClient({
-  host: params.host, port: params.port, endpoint: params.endpoint, password: params.password,
-  subscriptions: {
-    Twitch: ["Sub", "ReSub", "GiftSub", "GiftBomb", "Cheer", "Follow", "Raid", "ChatMessage"],
-    General: ["Custom"],
-    Raw: ["Action"],
-  },
-  onStatus: (s) => connEl.classList.toggle("ok", s === "connected"),
-  onReady: () => broadcast(),
-  onEvent: (msg) => {
-    const bus = S.busExtract(msg);
-    if (bus) return onBus(bus);
-    if (msg.event.source === "Twitch") onTwitch(msg.event.type, msg.data || {});
-  },
-});
-client.connect();
+bus.on(onBus);
+(async function start() {
+  const app = await S.App.detect();
+  if (app) {
+    // Stand aus der Datei des Programms übernehmen, wenn er neuer ist als der im Browserspeicher
+    if (!P.get("id")) {
+      try {
+        const remote = await S.App.state();
+        if (remote && remote.state && (remote.savedAt || 0) > savedAt) { adopt(remote); render(); }
+      } catch {}
+    }
+    bus.onOpen = broadcast;
+    bus.useApp();
+  }
+  const sb = await S.sbSettings(params);
+  const subscriptions = { Twitch: ["Sub", "ReSub", "GiftSub", "GiftBomb", "Cheer", "Follow", "Raid", "ChatMessage"] };
+  if (!app) { subscriptions.General = ["Custom"]; subscriptions.Raw = ["Action"]; } // Bus über Streamer.bot
+  const client = new S.SBClient({
+    host: sb.host, port: sb.port, endpoint: sb.endpoint, password: sb.password,
+    subscriptions,
+    onStatus: (s) => {
+      connEl.classList.toggle("ok", s === "connected");
+      if (s !== sbStatus) { sbStatus = s; broadcast(); }
+    },
+    onReady: () => broadcast(),
+    onEvent: (msg) => {
+      if (bus.feed(msg)) return;
+      if (msg.event && msg.event.source === "Twitch") onTwitch(msg.event.type, msg.data || {});
+    },
+  });
+  if (!app) bus.sb = client;
+  client.connect();
+})();
 </script>
 </body>
 </html>

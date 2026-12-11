@@ -98,6 +98,20 @@
   <div id="log"></div>
 </div>
 
+<div class="card" id="sbCard" hidden>
+  <details>
+    <summary>Streamer.bot-Verbindung</summary>
+    <div class="grid">
+      <label>Adresse</label><input id="sbHost" placeholder="127.0.0.1" style="width:90px">
+      <label>Port</label><input type="number" id="sbPort" min="1" max="65535">
+      <label>Endpoint</label><input id="sbEndpoint" placeholder="/" style="width:90px">
+      <label>Passwort (falls gesetzt)</label><input type="password" id="sbPassword" style="width:90px">
+    </div>
+    <div class="row" style="margin-top:10px"><button class="primary" id="btnSbSave">Verbindung speichern</button></div>
+    <div class="hint">Standard in Streamer.bot: 127.0.0.1, Port 8080, Endpoint „/“ (Servers/Clients → WebSocket Server). <span id="appVersion"></span></div>
+  </details>
+</div>
+
 <div class="card">
   <details id="settings">
     <summary>Einstellungen</summary>
@@ -134,9 +148,11 @@ const params = S.urlParams();
 const $ = (id) => document.getElementById(id);
 let st = null, cfg = null, lastSeen = 0, clockOffset = 0;
 
+const bus = new S.Bus();
+let client = null;
 function send(cmd, arg) {
-  if (!client.ready) return flash("Keine Verbindung zu Streamer.bot");
-  S.busSend(client, { type: "cmd", cmd, arg });
+  if (!bus.ready()) return flash(bus.app ? "Keine Verbindung zum Subathon-Tool" : "Keine Verbindung zu Streamer.bot");
+  bus.send({ type: "cmd", cmd, arg });
 }
 function flash(t) { $("msg").textContent = t; clearTimeout(flash.t); flash.t = setTimeout(() => ($("msg").textContent = ""), 3500); }
 
@@ -230,38 +246,72 @@ function tick() {
     $("status").innerHTML = status;
   }
   const age = Date.now() - lastSeen;
-  if (client && client.ready) {
-    if (!lastSeen || age > 40000) { $("dot").className = "dot wait"; $("connText").textContent = "Streamer.bot verbunden – warte auf Overlay …"; }
-    else { $("dot").className = "dot ok"; $("connText").textContent = "Verbunden mit Overlay"; }
+  if (bus.app && !bus.open) {
+    $("dot").className = "dot"; $("connText").textContent = "Subathon-Tool nicht erreichbar – läuft das Programm?";
+  } else if (bus.ready()) {
+    if (!lastSeen || age > 40000) {
+      $("dot").className = "dot wait";
+      $("connText").textContent = bus.app ? "Warte auf Overlay (Browserquelle in OBS aktiv?) …" : "Streamer.bot verbunden – warte auf Overlay …";
+    } else if (sbState && sbState !== "connected") {
+      $("dot").className = "dot wait";
+      $("connText").textContent = "Overlay läuft, aber " + (SB_TEXT[sbState] || "keine Verbindung zu Streamer.bot");
+    } else { $("dot").className = "dot ok"; $("connText").textContent = "Verbunden mit Overlay" + (bus.app ? " und Streamer.bot" : ""); }
   }
 }
 setInterval(tick, 250);
 
 // ---------- Verbindung ----------
-const client = new S.SBClient({
-  host: params.host, port: params.port, endpoint: params.endpoint, password: params.password,
-  subscriptions: { General: ["Custom"], Raw: ["Action"] },
-  onStatus: (s) => {
-    if (s === "connected") return;
-    $("dot").className = "dot";
-    $("connText").textContent = {
-      connecting: "Verbinde mit Streamer.bot …",
-      disconnected: "Streamer.bot nicht erreichbar – neuer Versuch läuft",
-      "auth-missing": "Streamer.bot verlangt ein Passwort (?password=… an die Dock-URL hängen)",
-      "auth-failed": "Streamer.bot-Passwort falsch",
-    }[s] || s;
-  },
-  onReady: () => S.busSend(client, { type: "sync" }),
-  onEvent: (msg) => {
-    const p = S.busExtract(msg);
-    if (!p || p.type !== "state") return;
-    st = p.state; cfg = p.config; lastSeen = Date.now();
-    clockOffset = p.state.now ? p.state.now - Date.now() : 0;
-    renderState();
-  },
+const SB_TEXT = {
+  connecting: "Verbinde mit Streamer.bot …",
+  disconnected: "Streamer.bot nicht erreichbar (WebSocket-Server an?)",
+  "auth-missing": "Streamer.bot verlangt ein Passwort",
+  "auth-failed": "Streamer.bot-Passwort falsch",
+};
+let sbState = null;
+bus.on((p) => {
+  if (p.type === "reload") return location.reload();
+  if (p.type !== "state") return;
+  st = p.state; cfg = p.config; sbState = p.sb || null; lastSeen = Date.now();
+  clockOffset = p.state.now ? p.state.now - Date.now() : 0;
+  renderState();
 });
-client.connect();
-setInterval(() => { if (client.ready && (!lastSeen || Date.now() - lastSeen > 40000)) S.busSend(client, { type: "sync" }); }, 5000);
+(async function start() {
+  const app = await S.App.detect();
+  if (app) {
+    // Seiten kommen vom Programm: Austausch direkt darüber, Dock braucht Streamer.bot nicht
+    bus.onOpen = () => bus.send({ type: "sync" });
+    bus.useApp();
+    $("sbCard").hidden = false;
+    $("appVersion").textContent = "Subathon-Tool " + (app.version || "");
+    try {
+      const c = await S.App.config();
+      $("sbHost").value = c.sbHost || "127.0.0.1"; $("sbPort").value = c.sbPort || 8080;
+      $("sbEndpoint").value = c.sbEndpoint || "/"; $("sbPassword").value = c.sbPassword || "";
+    } catch {}
+    return;
+  }
+  client = new S.SBClient({
+    host: params.host, port: params.port, endpoint: params.endpoint, password: params.password,
+    subscriptions: { General: ["Custom"], Raw: ["Action"] },
+    onStatus: (s) => {
+      if (s === "connected") return;
+      $("dot").className = "dot";
+      $("connText").textContent = s === "auth-missing" ? "Streamer.bot verlangt ein Passwort (?password=… an die Dock-URL hängen)" : (SB_TEXT[s] || s);
+    },
+    onReady: () => bus.send({ type: "sync" }),
+    onEvent: (msg) => bus.feed(msg),
+  });
+  bus.sb = client;
+  client.connect();
+})();
+setInterval(() => { if (bus.ready() && (!lastSeen || Date.now() - lastSeen > 40000)) bus.send({ type: "sync" }); }, 5000);
+
+$("btnSbSave").onclick = async () => {
+  const c = { sbHost: $("sbHost").value.trim() || "127.0.0.1", sbPort: parseInt($("sbPort").value, 10) || 8080,
+    sbEndpoint: $("sbEndpoint").value.trim() || "/", sbPassword: $("sbPassword").value };
+  try { await S.App.saveConfig(c); flash("Gespeichert – Overlay verbindet sich neu"); }
+  catch { flash("Speichern fehlgeschlagen"); }
+};
 </script>
 </body>
 </html>

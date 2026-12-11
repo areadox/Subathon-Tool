@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Subathon-Tool – Einrichtung</title>
+<style>
+  :root { --accent: #00e5ff; --bg: #14171e; --card: #1e232d; --line: #323a4a; --text: #e8ecf3; --muted: #8b95a7; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 820px; margin: 0 auto; padding: 32px 20px 60px; }
+  h1 { margin: 0; font-size: 28px; letter-spacing: .02em; }
+  h1 span { color: var(--accent); }
+  .sub { color: var(--muted); margin: 4px 0 24px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 6px; padding: 16px 20px; margin-bottom: 16px; }
+  .card h2 { margin: 0 0 8px; font-size: 17px; }
+  .card h2 b { display: inline-block; width: 26px; height: 26px; line-height: 26px; text-align: center; border-radius: 50%; background: var(--accent); color: #0b1016; margin-right: 8px; font-size: 14px; }
+  ol, ul { margin: 6px 0; padding-left: 22px; }
+  li { margin: 3px 0; }
+  .url { display: flex; gap: 8px; margin: 8px 0; }
+  .url code { flex: 1; background: #10131a; border: 1px solid var(--line); border-radius: 4px; padding: 7px 10px; font: 14px Consolas, monospace; user-select: all; overflow-x: auto; white-space: nowrap; }
+  button, a.btn { background: #0a6b78; border: 1px solid #0fa3b5; color: #fff; border-radius: 4px; padding: 7px 14px; font: inherit; cursor: pointer; text-decoration: none; white-space: nowrap; }
+  button:hover, a.btn:hover { background: #0c7e8d; }
+  .warn { color: #ffcc66; }
+  #status { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+  #status i { width: 10px; height: 10px; border-radius: 50%; background: #4caf50; display: inline-block; }
+  table { border-collapse: collapse; margin-top: 6px; }
+  td { padding: 3px 14px 3px 0; vertical-align: top; }
+  td:first-child { font-family: Consolas, monospace; color: var(--accent); white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+  <h1><span>Subathon</span>-Tool</h1>
+  <p class="sub">Subathon-Timer für OBS und Streamer.bot · <span id="status"><i></i><span id="ver">läuft</span></span></p>
+
+  <div class="card">
+    <h2><b>1</b>Streamer.bot</h2>
+    <ol>
+      <li><em>Servers/Clients → WebSocket Server</em> öffnen.</li>
+      <li>„Auto Start“ anhaken und <em>Start Server</em> klicken (Standard: 127.0.0.1, Port 8080).</li>
+      <li>Twitch muss in Streamer.bot verbunden sein (Broadcaster-Account).</li>
+    </ol>
+    Mehr brauchst du in Streamer.bot nicht. Andere Adresse, anderer Port oder Passwort: im Dock unter <em>Streamer.bot-Verbindung</em> einstellen.
+  </div>
+
+  <div class="card">
+    <h2><b>2</b>Overlay in OBS</h2>
+    <ol>
+      <li>Neue Quelle → <em>Browser</em>, URL:
+        <div class="url"><code class="u" data-path="/subathon.html"></code><button data-copy>Kopieren</button></div></li>
+      <li>Breite <b>800</b>, Höhe <b>400</b>.</li>
+      <li><span class="warn">„Quelle herunterfahren, wenn nicht sichtbar“ ausschalten</span>, sonst gehen Events verloren.</li>
+      <li>Zum Zentrieren: Rechtsklick auf die Quelle → <em>Transformieren</em> → <em>Auf Bildschirm zentrieren</em>.</li>
+      <li>Die Quelle nur einmal anlegen. In weiteren Szenen als Referenz einfügen oder per verschachtelter Szene nutzen.</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h2><b>3</b>Steuerung als OBS-Dock</h2>
+    <ol>
+      <li><em>Docks → Benutzerdefinierte Browser-Docks …</em>, Name „Subathon“, URL:
+        <div class="url"><code class="u" data-path="/subathon-dock.html"></code><button data-copy>Kopieren</button></div></li>
+      <li>Oben im Dock muss „Verbunden mit Overlay und Streamer.bot“ stehen.</li>
+    </ol>
+    <a class="btn" href="/subathon-dock.html" target="_blank">Dock hier im Browser öffnen</a>
+  </div>
+
+  <div class="card">
+    <h2>Chat-Befehle (Mods und Broadcaster)</h2>
+    <table>
+      <tr><td>!sa start / !sa weiter</td><td>Timer starten / fortsetzen</td></tr>
+      <tr><td>!sa pause</td><td>Pausieren</td></tr>
+      <tr><td>!sa add 10m / !sa minus 5m</td><td>Zeit dazu / abziehen</td></tr>
+      <tr><td>!sa set 2h</td><td>Restzeit setzen</td></tr>
+      <tr><td>!sa happy 2 30m / !sa happy aus</td><td>Happy Hour x2 für 30 Minuten / beenden</td></tr>
+      <tr><td>!sa ausblenden / !sa einblenden</td><td>Platzhalter „Gerade kein Subathon“ / Timer zeigen</td></tr>
+    </table>
+  </div>
+
+  <p class="sub">Overlay-Optik per URL-Zusatz, z. B. <code>?scale=1.5&amp;accent=9b5cff</code>. Alle Optionen stehen in der README auf GitHub:
+    <a href="https://github.com/areadox/Subathon-Tool" target="_blank" style="color:var(--accent)">areadox/Subathon-Tool</a></p>
+</main>
+<script>
+  document.querySelectorAll(".u").forEach((el) => (el.textContent = location.origin + el.dataset.path));
+  document.querySelectorAll("[data-copy]").forEach((b) => (b.onclick = async () => {
+    const text = b.previousElementSibling.textContent;
+    try { await navigator.clipboard.writeText(text); }
+    catch { const r = document.createRange(); r.selectNodeContents(b.previousElementSibling); getSelection().removeAllRanges(); getSelection().addRange(r); document.execCommand("copy"); }
+    b.textContent = "Kopiert ✓"; setTimeout(() => (b.textContent = "Kopieren"), 1500);
+  }));
+  fetch("/api/info").then((r) => r.json()).then((j) => (document.getElementById("ver").textContent = "Version " + j.version + " läuft")).catch(() => {});
+</script>
+</body>
+</html>
