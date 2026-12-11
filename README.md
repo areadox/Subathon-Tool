@@ -33,7 +33,8 @@ Twitch muss in Streamer.bot mit Broadcaster-Account verbunden sein, wie für dei
 ### 3. Overlay in OBS
 
 1. Füge eine Quelle vom Typ *Browser* hinzu, URL: `http://192.168.0.49:8090/areadox/subathon.html`
-2. Breite 800, Höhe 400 (der Timer sitzt oben links, Popups erscheinen darunter).
+2. Breite 800, Höhe 400. Der Timer sitzt mittig in der Quelle, die Popups erscheinen darunter.
+   Um ihn in die Bildmitte zu setzen: Rechtsklick auf die Quelle → *Transformieren* → *Auf Bildschirm zentrieren*.
 3. **„Quelle herunterfahren, wenn nicht sichtbar“ AUSschalten.** Sonst gehen Events verloren, solange die Szene nicht aktiv ist.
 4. Benutze das Overlay nur **einmal**. Wenn du es in mehreren Szenen brauchst: als verschachtelte Szene oder per „Referenz einfügen“, nicht als zweite Browserquelle.
 
@@ -91,6 +92,7 @@ Parameter einfach an die Overlay-URL hängen, z. B. `subathon.html?scale=1.5&acc
 | `accent` | Hauptfarbe als Hex ohne `#` (Standard `00e5ff`) |
 | `accent2` | Farbe der Happy-Hour-Plakette (Standard `ff3d81`) |
 | `title` | Überschrift (leer lassen mit `title=`) |
+| `pos` | Lage in der Quelle: `center` (Standard), `top` (oben mittig), `bottom` (unten mittig), `left` (oben links) |
 | `panel=0` | Ohne Hintergrund-Panel, nur Schrift |
 | `popups=0` | Keine „+5:00 · Name“-Einblendungen |
 | `id=xyz` | Eigener Speicherplatz, falls du mal zwei getrennte Timer brauchst |

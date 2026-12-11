@@ -41,13 +41,21 @@
   body.paused #time { opacity: 0.55; }
   #conn { position: absolute; right: 8px; bottom: 6px; width: 8px; height: 8px; border-radius: 50%; background: #f44336; }
   #conn.ok { background: transparent; }
-  #popups { position: relative; margin-top: 8px; height: 0; }
-  .pop { position: absolute; left: 0; white-space: nowrap; font-size: 24px; font-weight: 700;
+  #popups { position: absolute; left: 16px; right: 16px; top: 100%; margin-top: -8px;
+    display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+  .pop { white-space: nowrap; font-size: 24px; font-weight: 700;
     padding: 3px 12px; background: var(--panel); border-left: 3px solid var(--accent);
     animation: popIn 0.35s ease-out, popOut 0.6s ease-in forwards; animation-delay: 0s, var(--life, 4.4s); }
   .pop .amt { color: var(--accent); margin-right: 10px; }
   .pop.neg .amt { color: #ff5252; }
   .pop .who { opacity: 0.9; }
+  /* Position (?pos=...): Browserquelle dafür auf volle Canvas-Größe stellen */
+  body.pos-center #wrap, body.pos-top #wrap, body.pos-bottom #wrap {
+    left: 50%; transform: translateX(-50%) scale(var(--scale)); transform-origin: top center; text-align: left; }
+  body.pos-center #wrap { top: 50%; transform: translate(-50%, -50%) scale(var(--scale)); transform-origin: center; }
+  body.pos-bottom #wrap { top: auto; bottom: 0; transform-origin: bottom center; }
+  body.pos-center #popups, body.pos-top #popups, body.pos-bottom #popups { align-items: center; }
+  body.pos-bottom #popups { top: auto; bottom: 100%; margin: 0 0 -8px; flex-direction: column-reverse; }
   @keyframes popIn { from { opacity: 0; transform: translateX(-20px); } to { opacity: 1; transform: none; } }
   @keyframes popOut { to { opacity: 0; transform: translateY(-10px); } }
   @keyframes bump { 0% { transform: scale(1); } 30% { transform: scale(1.06); } 100% { transform: scale(1); } }
@@ -100,6 +108,10 @@ if (P.get("accent")) document.documentElement.style.setProperty("--accent", "#" 
 if (P.get("accent2")) document.documentElement.style.setProperty("--accent2", "#" + P.get("accent2"));
 if (P.get("title") !== null) document.getElementById("title").textContent = P.get("title");
 if (P.get("panel") === "0") document.body.classList.add("noPanel");
+// Position innerhalb der Browserquelle: ?pos=center (Standard, Mitte), top (oben mittig), bottom (unten mittig), left (oben links)
+const pos = ["center", "top", "bottom", "left"].includes(P.get("pos")) ? P.get("pos") : "center";
+if (pos !== "left") document.body.classList.add("pos-" + pos);
+const maxPopups = pos === "center" ? 3 : 5; // in der Mitte ist in 800×400 Platz für 3
 const showPopups = P.get("popups") !== "0";
 
 // ---------- Zustand ----------
@@ -337,11 +349,8 @@ function popup(ms, who, what) {
   el.className = "pop" + (ms < 0 ? " neg" : "");
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   el.innerHTML = `<span class="amt">${S.formatAdd(ms)}</span><span class="who">${esc(who)} · ${esc(what)}</span>`;
-  // vorhandene Popups nach unten schieben
-  [...popBox.children].forEach((c) => { c.style.top = (parseInt(c.style.top || "0", 10) + 40) + "px"; });
-  el.style.top = "0px";
   popBox.prepend(el);
-  while (popBox.children.length > 5) popBox.lastChild.remove();
+  while (popBox.children.length > maxPopups) popBox.lastChild.remove();
   setTimeout(() => el.remove(), 5200);
 }
 
