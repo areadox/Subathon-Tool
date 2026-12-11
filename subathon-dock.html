@@ -118,7 +118,7 @@
       <label>Zählen vor Start</label><input type="checkbox" id="cfgIdle">
       <label>Zählen in Pause</label><input type="checkbox" id="cfgPaused">
       <label>Chat-Befehle (!sa)</label><input type="checkbox" id="cfgChat">
-      <label>Platzhalter beim Ausblenden</label><input id="cfgPlaceholder" placeholder="??:??:??">
+      <label>Platzhalter beim Ausblenden</label><input id="cfgPlaceholder" placeholder="Gerade kein Subathon">
     </div>
     <div class="row" style="margin-top:10px"><button class="primary" id="btnSave">Einstellungen speichern</button></div>
     <div class="row" style="margin-top:14px"><button class="warn" id="btnReset">Timer zurücksetzen</button></div>
@@ -188,7 +188,7 @@ $("settings").addEventListener("toggle", () => { if ($("settings").open) fillSet
 $("btnSave").onclick = () => {
   const out = {};
   FIELDS.forEach(([id, k, f]) => (out[k] = Math.round((parseFloat(String($(id).value).replace(",", ".")) || 0) * f * 100) / 100));
-  out.placeholder = $("cfgPlaceholder").value.trim() || "??:??:??";
+  out.placeholder = $("cfgPlaceholder").value.trim() || "Gerade kein Subathon";
   CHECKS.forEach(([id, k]) => (out[k] = $(id).checked));
   send("config", out);
   flash("Gespeichert");

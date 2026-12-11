@@ -61,13 +61,13 @@ Oben im Dock muss „Verbunden mit Overlay“ stehen. Bei „warte auf Overlay �
 | `!sa set 2h` | Restzeit auf 2 Stunden setzen |
 | `!sa happy 2 30m` | Happy Hour x2 für 30 Minuten |
 | `!sa happy aus` | Happy Hour beenden |
-| `!sa ausblenden` / `!sa einblenden` | Zeit verstecken (Platzhalter) / wieder zeigen |
+| `!sa ausblenden` / `!sa einblenden` | Platzhalter „Gerade kein Subathon“ zeigen / Timer wieder zeigen |
 
 Statt `!sa` geht auch `!subathon`. Die Chat-Befehle funktionieren auch ohne die Bus-Action.
 
 ## Standardwerte
 
-Alle Werte lassen sich im Dock unter *Einstellungen* ändern. Zeiten gibst du dort in Minuten ein (Kommazahlen gehen, z. B. 2,5), die Höchstdauer in Stunden. Dort stellst du auch den Platzhalter ein, Standard ist `??:??:??`. Besteht er nur aus Ziffern, `?`, `:` und `-`, steht er im gleichen Raster wie die Zeit; sonst erscheint er als normaler Text, z. B. „Geheim!“. Gespeichert werden sie im Overlay.
+Alle Werte lassen sich im Dock unter *Einstellungen* ändern. Zeiten gibst du dort in Minuten ein (Kommazahlen gehen, z. B. 2,5), die Höchstdauer in Stunden. Dort stellst du auch den Platzhalter ein, Standard ist „Gerade kein Subathon“. Besteht er nur aus Ziffern, `?`, `:` und `-`, steht er im gleichen Raster wie die Zeit; sonst erscheint er als normaler Text. Gespeichert werden sie im Overlay.
 
 | Event | Zeit |
 |---|---|
@@ -81,7 +81,7 @@ Alle Werte lassen sich im Dock unter *Einstellungen* ändern. Zeiten gibst du do
 | Raid | aus (Sekunden pro Zuschauer, ab 5 Zuschauern) |
 | Max. Gesamtdauer | aus |
 
-Happy Hour wirkt nur auf Events, nicht auf manuelle Änderungen. Auch bei ausgeblendetem Timer erscheinen die „+5:00“-Einblendungen weiter.
+Happy Hour wirkt nur auf Events, nicht auf manuelle Änderungen. Bei ausgeblendetem Timer zeigt das Overlay nur den Platzhalter: keine Plakette und keine „+5:00“-Einblendungen. Events zählen trotzdem weiter.
 
 ## Optik per URL
 
