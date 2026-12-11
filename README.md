@@ -2,37 +2,22 @@
 
 Ein Subathon-Countdown als OBS-Browserquelle. Subs, Gift Subs, Bits und optional Follows oder Raids verlängern den Timer automatisch. Gesteuert wird er über ein OBS-Dock oder per Chat-Befehl.
 
-## Dateien
+## Installation (Windows-Programm)
 
-| Datei | Zweck |
-|---|---|
-| `subathon.html` | Das Overlay mit dem Timer (Browserquelle in OBS) |
-| `subathon-dock.html` | Das Steuerpult (benutzerdefiniertes Browser-Dock in OBS) |
-| `subathon-core.js` | Gemeinsamer Code; muss im selben Ordner liegen |
-| `SubathonBus.cs` | C#-Code für die Streamer.bot-Action „Subathon Bus“ |
+1. **`Subathon-Tool-Setup.exe`** unter [Releases](https://github.com/areadox/Subathon-Tool/releases) herunterladen und ausführen. Admin-Rechte braucht es nicht.
+2. Das Subathon-Tool startet und erscheint als Stoppuhr-Symbol im Infobereich der Taskleiste. Beim ersten Start öffnet sich die **Einrichtungsseite** im Browser; dort stehen die folgenden Schritte mit Links zum Kopieren.
 
-## Einrichtung
+Das Programm stellt Overlay und Steuer-Dock unter `http://127.0.0.1:8095` bereit. Overlay und Dock tauschen sich direkt über das Programm aus. Den Timerstand sichert es zusätzlich als Datei.
 
-### 1. Dateien auf den Overlay-Server legen
+### 1. Streamer.bot
 
-Kopiere `subathon.html`, `subathon-dock.html` und `subathon-core.js` per Samba in den Overlay-Ordner. Danach erreichst du sie unter:
+*Servers/Clients → WebSocket Server*: „Auto Start“ anhaken und **Start Server** klicken (Standard `127.0.0.1:8080`, Endpoint `/`). Twitch muss in Streamer.bot mit dem Broadcaster-Account verbunden sein. **Mehr ist in Streamer.bot nicht nötig**, insbesondere keine Action.
 
-- `http://192.168.0.49:8090/areadox/subathon.html`
-- `http://192.168.0.49:8090/areadox/subathon-dock.html`
+Andere Adresse, anderer Port oder ein WebSocket-Passwort: im Dock unter **Streamer.bot-Verbindung** eintragen. Overlay und Dock verbinden sich danach automatisch neu.
 
-### 2. Streamer.bot vorbereiten
+### 2. Overlay in OBS
 
-1. **WebSocket-Server einschalten:** *Servers/Clients → WebSocket Server*. Standard ist `127.0.0.1:8080`, Endpoint `/`. Aktiviere „Auto Start“ und klicke auf „Start Server“.
-2. **Action anlegen:** Lege unter *Actions* eine neue Action mit genau diesem Namen an: **`Subathon Bus`**. Trigger braucht sie keinen.
-3. Gib ihr eine Sub-Action *Core → C# → Execute C# Code*. Füge den Inhalt von `SubathonBus.cs` ein, klicke auf **Compile** und dann auf **Save and Compile**.
-
-Twitch muss in Streamer.bot mit Broadcaster-Account verbunden sein, wie für deine anderen Actions auch.
-
-> Läuft der WebSocket-Server mit Passwort (*Authentication* aktiviert), häng `?password=DEINPASSWORT` an beide URLs. Läuft Streamer.bot auf einem anderen Rechner als OBS, häng zusätzlich `&host=IP` an (und `&port=…`, falls nicht 8080).
-
-### 3. Overlay in OBS
-
-1. Füge eine Quelle vom Typ *Browser* hinzu, URL: `http://192.168.0.49:8090/areadox/subathon.html`
+1. Neue Quelle → *Browser*, URL `http://127.0.0.1:8095/subathon.html`
 2. Breite 800, Höhe 400. Der Timer sitzt mittig in der Quelle, die Popups erscheinen darunter.
    Um ihn in die Bildmitte zu setzen: Rechtsklick auf die Quelle → *Transformieren* → *Auf Bildschirm zentrieren*.
 3. **„Quelle herunterfahren, wenn nicht sichtbar“ AUSschalten.** Sonst gehen Events verloren, solange die Szene nicht aktiv ist.
@@ -40,11 +25,31 @@ Twitch muss in Streamer.bot mit Broadcaster-Account verbunden sein, wie für dei
 
 Der kleine rote Punkt unten rechts im Panel heißt: keine Verbindung zu Streamer.bot. Ist alles verbunden, verschwindet er.
 
-### 4. Dock in OBS
+### 3. Dock in OBS
 
-*Docks → Benutzerdefinierte Browser-Docks…*, Name `Subathon`, URL `http://192.168.0.49:8090/areadox/subathon-dock.html`.
+*Docks → Benutzerdefinierte Browser-Docks…*, Name `Subathon`, URL `http://127.0.0.1:8095/subathon-dock.html`.
 
-Oben im Dock muss „Verbunden mit Overlay“ stehen. Bei „warte auf Overlay …“ ist die Browserquelle nicht aktiv, oder die Action `Subathon Bus` fehlt bzw. heißt anders.
+Oben im Dock muss „Verbunden mit Overlay und Streamer.bot“ stehen.
+
+| Anzeige im Dock | Ursache |
+|---|---|
+| Subathon-Tool nicht erreichbar | Das Programm läuft nicht (Startmenü → Subathon-Tool) |
+| Warte auf Overlay … | Die Browserquelle in OBS ist nicht aktiv |
+| Overlay läuft, aber Streamer.bot … | WebSocket-Server in Streamer.bot aus, oder Passwort/Port stimmen nicht |
+
+### Menü im Infobereich
+
+Rechtsklick auf das Stoppuhr-Symbol: Steuerung im Browser öffnen, Einrichtung & Links, Overlay-/Dock-Link kopieren, *Mit Windows starten*, *Nach Updates suchen*, Datenordner öffnen, Beenden. Doppelklick öffnet die Einrichtungsseite.
+
+Neue Versionen meldet das Programm beim Start selbst (abschaltbar im Menü) und installiert sie auf Wunsch; der Timer läuft dabei weiter.
+
+## Alternative: ohne Programm (eigener Webserver)
+
+Die Dateien aus `web/` funktionieren auch auf einem beliebigen Webserver, z. B. dem Overlay-Server (`http://192.168.0.49:8090/areadox/`). Dann läuft der Austausch zwischen Overlay und Dock über Streamer.bot, und dafür braucht es eine Action:
+
+1. In Streamer.bot unter *Actions* eine Action namens **`Subathon Bus`** anlegen (ohne Trigger).
+2. Sub-Action *Core → C# → Execute C# Code* mit dem Inhalt von `streamerbot/SubathonBus.cs`, dann **Compile** und **Save and Compile**.
+3. Overlay und Dock wie oben einrichten, nur mit der Adresse des Webservers. Läuft der WebSocket-Server mit Passwort, `?password=DEINPASSWORT` an beide URLs hängen; läuft Streamer.bot auf einem anderen Rechner als OBS, zusätzlich `&host=IP` (und `&port=…`, falls nicht 8080).
 
 ## Bedienung
 
@@ -63,11 +68,11 @@ Oben im Dock muss „Verbunden mit Overlay“ stehen. Bei „warte auf Overlay �
 | `!sa happy aus` | Happy Hour beenden |
 | `!sa ausblenden` / `!sa einblenden` | Platzhalter „Gerade kein Subathon“ zeigen / Timer wieder zeigen |
 
-Statt `!sa` geht auch `!subathon`. Die Chat-Befehle funktionieren auch ohne die Bus-Action.
+Statt `!sa` geht auch `!subathon`. Die Chat-Befehle funktionieren auch ohne Dock.
 
 ## Standardwerte
 
-Alle Werte lassen sich im Dock unter *Einstellungen* ändern. Zeiten gibst du dort in Minuten ein (Kommazahlen gehen, z. B. 2,5), die Höchstdauer in Stunden. Dort stellst du auch den Platzhalter ein, Standard ist „Gerade kein Subathon“. Besteht er nur aus Ziffern, `?`, `:` und `-`, steht er im gleichen Raster wie die Zeit; sonst erscheint er als normaler Text. Gespeichert werden sie im Overlay.
+Alle Werte lassen sich im Dock unter *Einstellungen* ändern. Zeiten gibst du dort in Minuten ein (Kommazahlen gehen, z. B. 2,5), die Höchstdauer in Stunden. Dort stellst du auch den Platzhalter ein, Standard ist „Gerade kein Subathon“. Besteht er nur aus Ziffern, `?`, `:` und `-`, steht er im gleichen Raster wie die Zeit; sonst erscheint er als normaler Text. Gespeichert werden sie zusammen mit dem Timerstand.
 
 | Event | Zeit |
 |---|---|
@@ -100,6 +105,18 @@ Parameter einfach an die Overlay-URL hängen, z. B. `subathon.html?scale=1.5&acc
 
 ## Gut zu wissen
 
-- Der Timerstand wird im Browserspeicher der OBS-Browserquelle gesichert. OBS-Neustart oder „Seite neu laden“ übersteht er; läuft der Timer, zählt er in der Zwischenzeit weiter.
+- Der Timerstand wird im Browserspeicher der OBS-Browserquelle gesichert und mit dem Programm zusätzlich in `%APPDATA%\Subathon-Tool\state.json`. OBS-Neustart, PC-Neustart oder „Seite neu laden“ übersteht er; läuft der Timer, zählt er in der Zwischenzeit weiter.
+- Im Datenordner `%APPDATA%\Subathon-Tool` liegen außerdem `config.json` (z. B. `"port"`, falls 8095 schon belegt ist) und das Protokoll `subathon-tool.log`.
 - Ein verschenkter 10er-Bomb wird genau einmal gezählt (über das GiftBomb-Event; die einzelnen GiftSub-Events der Bombe werden ignoriert).
 - Test-Events aus Streamer.bot (Rechtsklick auf einen Trigger → *Test*) zählen ebenfalls. Zum Ausprobieren also praktisch, danach im Dock **Timer zurücksetzen**.
+
+## Entwicklung
+
+- `web/` – Overlay, Dock, Einrichtungsseite (werden in die .exe eingebettet)
+- `src/` – Rust-Programm: lokaler Server (`server.rs`), Taskleisten-Symbol (`tray.rs`), Updates (`update.rs`)
+- `installer/` – Inno-Setup-Skript
+- `streamerbot/` – C#-Action für den Betrieb ohne Programm
+
+Jeder Push baut über GitHub Actions die .exe und den Installer (als Artefakt). Ein Release entsteht über *Actions → EXE bauen → Run workflow* mit einer Versionsnummer (z. B. `0.0.1`) oder über ein Tag `v0.0.1`.
+
+Ohne Windows lässt sich der Server zum Testen auch so starten: `cargo run -- --headless --port 8095`.
