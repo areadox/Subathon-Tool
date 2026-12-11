@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Subathon-Steuerung</title>
+<style>
+  :root { --accent: #00e5ff; --bg: #1b1e26; --card: #252a35; --line: #343b4a; --text: #e8ecf3; --muted: #8b95a7; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 10px; background: var(--bg); color: var(--text); font: 13px/1.35 "Segoe UI", system-ui, sans-serif; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 10px; margin-bottom: 10px; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .row + .row { margin-top: 6px; }
+  button { background: #323949; color: var(--text); border: 1px solid #434b5e; border-radius: 4px; padding: 6px 10px; font: inherit; cursor: pointer; flex: 1; min-width: 0; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: #0a6b78; border-color: #0fa3b5; font-weight: 600; }
+  button.warn { background: #6b2a2a; border-color: #a44; }
+  button.neg { color: #ff8a8a; }
+  input, select { background: #1b1f28; color: var(--text); border: 1px solid #434b5e; border-radius: 4px; padding: 5px 7px; font: inherit; min-width: 0; }
+  input:focus, select:focus { outline: none; border-color: var(--accent); }
+  #time { font: 700 40px/1 "Consolas", "Cascadia Mono", monospace; text-align: center; letter-spacing: 1px; margin: 4px 0 2px; }
+  #status { text-align: center; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .12em; }
+  #status b { color: var(--accent); }
+  .conn { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #f44336; }
+  .dot.ok { background: #4caf50; } .dot.wait { background: #ffb300; }
+  h3 { margin: 0 0 8px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .14em; font-weight: 600; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; }
+  .stats div { background: #1e222c; border-radius: 4px; padding: 5px 2px; }
+  .stats b { display: block; font-size: 16px; }
+  .stats span { color: var(--muted); font-size: 11px; }
+  #log { max-height: 220px; overflow-y: auto; font-size: 12px; }
+  #log div { display: flex; gap: 8px; padding: 3px 0; border-bottom: 1px solid #2d3341; }
+  #log .t { color: var(--muted); flex: none; }
+  #log .ms { margin-left: auto; color: var(--accent); flex: none; font-weight: 600; }
+  #log .ms.neg { color: #ff8a8a; }
+  details summary { cursor: pointer; color: var(--muted); text-transform: uppercase; font-size: 11px; letter-spacing: .14em; font-weight: 600; }
+  .grid { display: grid; grid-template-columns: 1fr 90px; gap: 5px 8px; align-items: center; margin-top: 8px; }
+  .grid label { color: #c3cad6; }
+  .grid input[type=number] { width: 90px; }
+  .hint { color: var(--muted); font-size: 11px; margin-top: 6px; }
+  #msg { color: #ffb300; font-size: 12px; min-height: 1em; margin-top: 4px; }
+</style>
+</head>
+<body>
+<div class="conn"><span id="dot" class="dot"></span><span id="connText">Verbinde mit Streamer.bot …</span></div>
+
+<div class="card">
+  <div id="time">--:--:--</div>
+  <div id="status">–</div>
+  <div class="row" style="margin-top:10px">
+    <button class="primary" id="btnStart">▶ Start / Weiter</button>
+    <button id="btnPause">❚❚ Pause</button>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Zeit anpassen</h3>
+  <div class="row">
+    <button data-add="60">+1m</button><button data-add="300">+5m</button><button data-add="600">+10m</button><button data-add="3600">+1h</button>
+  </div>
+  <div class="row">
+    <button class="neg" data-add="-60">−1m</button><button class="neg" data-add="-300">−5m</button><button class="neg" data-add="-600">−10m</button><button class="neg" data-add="-3600">−1h</button>
+  </div>
+  <div class="row">
+    <input id="dur" placeholder="z. B. 15m, 1h30m, 2:00:00" style="flex:2">
+    <button id="btnAdd">+</button><button id="btnSub" class="neg">−</button><button id="btnSet">Setzen</button>
+  </div>
+  <div id="msg"></div>
+</div>
+
+<div class="card">
+  <h3>Happy Hour</h3>
+  <div class="row">
+    <select id="hhFactor" style="flex:1"><option value="1.5">x1,5</option><option value="2" selected>x2</option><option value="3">x3</option></select>
+    <input id="hhDur" placeholder="Dauer, z. B. 30m (leer = bis aus)" style="flex:2">
+  </div>
+  <div class="row">
+    <button id="btnHappyOn" class="primary">Starten</button><button id="btnHappyOff">Beenden</button>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Statistik</h3>
+  <div class="stats">
+    <div><b id="stSubs">0</b><span>Subs</span></div>
+    <div><b id="stGifts">0</b><span>Gifts</span></div>
+    <div><b id="stBits">0</b><span>Bits</span></div>
+    <div><b id="stFollows">0</b><span>Follows</span></div>
+    <div><b id="stRaids">0</b><span>Raids</span></div>
+    <div><b id="stAdded">0:00</b><span>durch Events</span></div>
+  </div>
+  <div class="hint" id="totalHint"></div>
+</div>
+
+<div class="card">
+  <h3>Verlauf</h3>
+  <div id="log"></div>
+</div>
+
+<div class="card">
+  <details id="settings">
+    <summary>Einstellungen</summary>
+    <div class="grid">
+      <label>Startzeit</label><input id="cfgStart" placeholder="4h">
+      <label>Max. Gesamtdauer (h, 0 = aus)</label><input type="number" min="0" step="0.5" id="cfgMax">
+      <label>Prime-Sub (Sek.)</label><input type="number" min="0" id="cfgPrime">
+      <label>Tier-1-Sub (Sek.)</label><input type="number" min="0" id="cfgT1">
+      <label>Tier-2-Sub (Sek.)</label><input type="number" min="0" id="cfgT2">
+      <label>Tier-3-Sub (Sek.)</label><input type="number" min="0" id="cfgT3">
+      <label>Gift-Faktor</label><input type="number" min="0" step="0.1" id="cfgGift">
+      <label>pro 100 Bits (Sek.)</label><input type="number" min="0" id="cfgBits">
+      <label>Bits-Minimum</label><input type="number" min="0" id="cfgBitsMin">
+      <label>Follow (Sek., 0 = aus)</label><input type="number" min="0" id="cfgFollow">
+      <label>Raid pro Zuschauer (Sek.)</label><input type="number" min="0" id="cfgRaid">
+      <label>Raid ab Zuschauern</label><input type="number" min="0" id="cfgRaidMin">
+      <label>Rot ab (Sek.)</label><input type="number" min="0" id="cfgLow">
+      <label>Zählen vor Start</label><input type="checkbox" id="cfgIdle">
+      <label>Zählen in Pause</label><input type="checkbox" id="cfgPaused">
+      <label>Chat-Befehle (!sa)</label><input type="checkbox" id="cfgChat">
+    </div>
+    <div class="row" style="margin-top:10px"><button class="primary" id="btnSave">Einstellungen speichern</button></div>
+    <div class="row" style="margin-top:14px"><button class="warn" id="btnReset">Timer zurücksetzen</button></div>
+    <div class="hint">Zurücksetzen stellt den Timer auf die Startzeit und löscht Statistik und Verlauf. Zur Sicherheit zweimal klicken.</div>
+  </details>
+</div>
+
+<script src="subathon-core.js"></script>
+<script>
+"use strict";
+const S = window.Subathon;
+const params = S.urlParams();
+const $ = (id) => document.getElementById(id);
+let st = null, cfg = null, lastSeen = 0, clockOffset = 0;
+
+function send(cmd, arg) {
+  if (!client.ready) return flash("Keine Verbindung zu Streamer.bot");
+  S.busSend(client, { type: "cmd", cmd, arg });
+}
+function flash(t) { $("msg").textContent = t; clearTimeout(flash.t); flash.t = setTimeout(() => ($("msg").textContent = ""), 3500); }
+
+$("btnStart").onclick = () => send("start");
+$("btnPause").onclick = () => send("pause");
+document.querySelectorAll("[data-add]").forEach((b) => (b.onclick = () => send("add", parseInt(b.dataset.add, 10) * 1000)));
+function durInput() {
+  const ms = S.parseDuration($("dur").value);
+  if (ms == null) { flash("Zeitangabe nicht verstanden (Beispiele: 15m, 1h30m, 2:00:00, 45)"); return null; }
+  return ms;
+}
+$("btnAdd").onclick = () => { const ms = durInput(); if (ms != null) send("add", ms); };
+$("btnSub").onclick = () => { const ms = durInput(); if (ms != null) send("add", -ms); };
+$("btnSet").onclick = () => { const ms = durInput(); if (ms != null) send("set", ms); };
+$("dur").addEventListener("keydown", (e) => { if (e.key === "Enter") $("btnAdd").click(); });
+$("btnHappyOn").onclick = () => {
+  const ms = $("hhDur").value.trim() ? S.parseDuration($("hhDur").value) : 0;
+  if (ms == null) return flash("Dauer nicht verstanden");
+  send("happy", { factor: parseFloat($("hhFactor").value), ms });
+};
+$("btnHappyOff").onclick = () => send("happy", { factor: 1 });
+let resetArmed = 0;
+$("btnReset").onclick = () => {
+  if (Date.now() - resetArmed < 3000) { send("reset"); resetArmed = 0; $("btnReset").textContent = "Timer zurücksetzen"; return; }
+  resetArmed = Date.now(); $("btnReset").textContent = "Wirklich? Nochmal klicken";
+  setTimeout(() => { if (resetArmed) $("btnReset").textContent = "Timer zurücksetzen"; }, 3000);
+};
+
+// ---------- Einstellungen ----------
+const FIELDS = [
+  ["cfgMax", "maxTotalHours"], ["cfgPrime", "prime"], ["cfgT1", "tier1"], ["cfgT2", "tier2"], ["cfgT3", "tier3"],
+  ["cfgGift", "giftMultiplier"], ["cfgBits", "bitsPer100"], ["cfgBitsMin", "bitsMin"], ["cfgFollow", "follow"],
+  ["cfgRaid", "raidPerViewer"], ["cfgRaidMin", "raidMinViewers"], ["cfgLow", "lowWarningSeconds"],
+];
+const CHECKS = [["cfgIdle", "countWhileIdle"], ["cfgPaused", "countWhilePaused"], ["cfgChat", "chatCommands"]];
+let settingsFilled = false;
+function fillSettings() {
+  if (!cfg) return;
+  $("cfgStart").value = S.formatDuration(cfg.startSeconds * 1000);
+  FIELDS.forEach(([id, k]) => ($(id).value = cfg[k]));
+  CHECKS.forEach(([id, k]) => ($(id).checked = !!cfg[k]));
+  settingsFilled = true;
+}
+$("settings").addEventListener("toggle", () => { if ($("settings").open) fillSettings(); });
+$("btnSave").onclick = () => {
+  const start = S.parseDuration($("cfgStart").value);
+  if (start == null) return flash("Startzeit nicht verstanden");
+  const out = { startSeconds: Math.round(start / 1000) };
+  FIELDS.forEach(([id, k]) => (out[k] = parseFloat($(id).value) || 0));
+  CHECKS.forEach(([id, k]) => (out[k] = $(id).checked));
+  send("config", out);
+  flash("Gespeichert");
+};
+
+// ---------- Anzeige ----------
+const STATUS = { idle: "Bereit – noch nicht gestartet", running: "<b>Läuft</b>", paused: "Pausiert", ended: "Beendet" };
+function remaining() {
+  if (!st) return 0;
+  return st.status === "running" ? Math.max(0, st.endsAt - (Date.now() + clockOffset)) : st.remainingMs;
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+function renderState() {
+  if (!st) return;
+  const s = st.stats || {};
+  $("stSubs").textContent = s.subs || 0; $("stGifts").textContent = s.gifts || 0; $("stBits").textContent = s.bits || 0;
+  $("stFollows").textContent = s.follows || 0; $("stRaids").textContent = s.raids || 0;
+  $("stAdded").textContent = S.formatDuration(s.addedMs || 0, { short: true });
+  $("totalHint").textContent = "Gesamtdauer bisher: " + S.formatDuration(st.totalMs) +
+    (cfg && cfg.maxTotalHours ? ` von max. ${cfg.maxTotalHours} h` : "");
+  $("log").innerHTML = (st.log || []).map((e) => {
+    const t = new Date(e.t).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+    const ms = e.ms ? `<span class="ms${e.ms < 0 ? " neg" : ""}">${S.formatAdd(e.ms)}</span>` : "";
+    return `<div><span class="t">${t}</span><span>${esc(e.who)} · ${esc(e.what)}</span>${ms}</div>`;
+  }).join("") || '<div style="color:var(--muted)">Noch keine Einträge</div>';
+  if ($("settings").open && !settingsFilled) fillSettings();
+}
+function tick() {
+  if (st) {
+    $("time").textContent = S.formatDuration(remaining());
+    let status = STATUS[st.status] || st.status;
+    if (st.multiplier > 1) {
+      status += ` · Happy Hour x${st.multiplier}`;
+      if (st.multiplierUntil) status += " noch " + S.formatDuration(Math.max(0, st.multiplierUntil - (Date.now() + clockOffset)), { short: true });
+    }
+    $("status").innerHTML = status;
+  }
+  const age = Date.now() - lastSeen;
+  if (client && client.ready) {
+    if (!lastSeen || age > 40000) { $("dot").className = "dot wait"; $("connText").textContent = "Streamer.bot verbunden – warte auf Overlay …"; }
+    else { $("dot").className = "dot ok"; $("connText").textContent = "Verbunden mit Overlay"; }
+  }
+}
+setInterval(tick, 250);
+
+// ---------- Verbindung ----------
+const client = new S.SBClient({
+  host: params.host, port: params.port, endpoint: params.endpoint, password: params.password,
+  subscriptions: { General: ["Custom"], Raw: ["Action"] },
+  onStatus: (s) => {
+    if (s === "connected") return;
+    $("dot").className = "dot";
+    $("connText").textContent = {
+      connecting: "Verbinde mit Streamer.bot …",
+      disconnected: "Streamer.bot nicht erreichbar – neuer Versuch läuft",
+      "auth-missing": "Streamer.bot verlangt ein Passwort (?password=… an die Dock-URL hängen)",
+      "auth-failed": "Streamer.bot-Passwort falsch",
+    }[s] || s;
+  },
+  onReady: () => S.busSend(client, { type: "sync" }),
+  onEvent: (msg) => {
+    const p = S.busExtract(msg);
+    if (!p || p.type !== "state") return;
+    st = p.state; cfg = p.config; lastSeen = Date.now();
+    clockOffset = p.state.now ? p.state.now - Date.now() : 0;
+    renderState();
+  },
+});
+client.connect();
+setInterval(() => { if (client.ready && (!lastSeen || Date.now() - lastSeen > 40000)) S.busSend(client, { type: "sync" }); }, 5000);
+</script>
+</body>
+</html>

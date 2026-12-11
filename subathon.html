@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Areadox Subathon – Overlay</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --accent: #00e5ff;
+    --accent2: #ff3d81;
+    --text: #ffffff;
+    --panel: rgba(8, 12, 20, 0.78);
+    --scale: 1;
+  }
+  html, body { margin: 0; background: transparent; overflow: hidden; }
+  body { font-family: "Rajdhani", "Segoe UI", sans-serif; color: var(--text); }
+  #wrap { position: absolute; left: 0; top: 0; padding: 16px; transform: scale(var(--scale)); transform-origin: top left; }
+  #panel {
+    position: relative; display: inline-block; min-width: 360px;
+    padding: 10px 26px 14px; background: var(--panel);
+    border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+    border-left: 4px solid var(--accent);
+    clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px));
+    box-shadow: 0 0 24px color-mix(in srgb, var(--accent) 25%, transparent) inset;
+  }
+  body.noPanel #panel { background: none; border: none; box-shadow: none; clip-path: none; }
+  #label { display: flex; justify-content: space-between; align-items: center; gap: 16px;
+    font-size: 18px; font-weight: 700; letter-spacing: 0.32em; color: var(--accent); text-transform: uppercase; }
+  #badge { font-size: 14px; letter-spacing: 0.15em; padding: 1px 8px; border-radius: 3px; display: none; }
+  #badge.paused { display: inline-block; background: #ffb300; color: #111; }
+  #badge.happy  { display: inline-block; background: var(--accent2); color: #fff; animation: pulse 1.2s ease-in-out infinite; }
+  #badge.ended  { display: inline-block; background: #555; color: #fff; }
+  #badge.idle   { display: inline-block; background: #2a3442; color: #cfe; }
+  #time { font-size: 76px; font-weight: 700; line-height: 1; margin-top: 4px;
+    text-shadow: 0 0 18px color-mix(in srgb, var(--accent) 60%, transparent); white-space: nowrap; }
+  #time .d { display: inline-block; width: 0.56em; text-align: center; }
+  #time .c { display: inline-block; width: 0.28em; text-align: center; opacity: 0.85; }
+  #time.bump { animation: bump 0.5s ease-out; }
+  #time.low { color: #ff5252; }
+  body.paused #time { opacity: 0.55; }
+  #conn { position: absolute; right: 8px; bottom: 6px; width: 8px; height: 8px; border-radius: 50%; background: #f44336; }
+  #conn.ok { background: transparent; }
+  #popups { position: relative; margin-top: 8px; height: 0; }
+  .pop { position: absolute; left: 0; white-space: nowrap; font-size: 24px; font-weight: 700;
+    padding: 3px 12px; background: var(--panel); border-left: 3px solid var(--accent);
+    animation: popIn 0.35s ease-out, popOut 0.6s ease-in forwards; animation-delay: 0s, var(--life, 4.4s); }
+  .pop .amt { color: var(--accent); margin-right: 10px; }
+  .pop.neg .amt { color: #ff5252; }
+  .pop .who { opacity: 0.9; }
+  @keyframes popIn { from { opacity: 0; transform: translateX(-20px); } to { opacity: 1; transform: none; } }
+  @keyframes popOut { to { opacity: 0; transform: translateY(-10px); } }
+  @keyframes bump { 0% { transform: scale(1); } 30% { transform: scale(1.06); } 100% { transform: scale(1); } }
+  @keyframes pulse { 50% { opacity: 0.6; } }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="panel">
+    <div id="label"><span id="title">Subathon</span><span id="badge"></span></div>
+    <div id="time"></div>
+    <div id="conn" title="Streamer.bot-Verbindung"></div>
+  </div>
+  <div id="popups"></div>
+</div>
+<script src="subathon-core.js"></script>
+<script>
+"use strict";
+/* =====================================================================
+ * STANDARDWERTE – lassen sich später bequem im Dock ändern.
+ * Zeiten in Sekunden.
+ * ===================================================================== */
+const DEFAULT_CONFIG = {
+  startSeconds: 4 * 3600,   // Startzeit des Timers
+  maxTotalHours: 0,         // Obergrenze für die Gesamtdauer (Start + alle Zusätze), 0 = keine
+  follow: 0,                // pro neuem Follow (je Nutzer nur einmal)
+  prime: 300,               // Prime-Sub
+  tier1: 300,               // Tier-1-Sub/Resub
+  tier2: 600,               // Tier 2
+  tier3: 1500,              // Tier 3
+  giftMultiplier: 1,        // Faktor für verschenkte Subs (1 = wie normaler Sub)
+  bitsPer100: 60,           // pro 100 Bits
+  bitsMin: 100,             // Cheers darunter zählen nicht
+  raidPerViewer: 0,         // pro Raid-Zuschauer
+  raidMinViewers: 5,        // Raids darunter zählen nicht
+  countWhileIdle: true,     // Events vor dem Start zur Startzeit addieren
+  countWhilePaused: true,   // Events während der Pause zählen
+  lowWarningSeconds: 300,   // ab hier wird die Zeit rot
+  chatCommands: true,       // !subathon / !sa für Mods und Broadcaster
+};
+
+const S = window.Subathon;
+const params = S.urlParams();
+const P = params.raw;
+const STORE_KEY = "areadox-subathon-v1" + (P.get("id") ? "-" + P.get("id") : "");
+
+// Optik per URL: ?scale=1.5&accent=00e5ff&accent2=ff3d81&title=SUBATHON&panel=0
+if (P.get("scale")) document.documentElement.style.setProperty("--scale", P.get("scale"));
+if (P.get("accent")) document.documentElement.style.setProperty("--accent", "#" + P.get("accent"));
+if (P.get("accent2")) document.documentElement.style.setProperty("--accent2", "#" + P.get("accent2"));
+if (P.get("title") !== null) document.getElementById("title").textContent = P.get("title");
+if (P.get("panel") === "0") document.body.classList.add("noPanel");
+const showPopups = P.get("popups") !== "0";
+
+// ---------- Zustand ----------
+function freshState(config) {
+  return {
+    status: "idle",                    // idle | running | paused | ended
+    endsAt: 0,                         // nur bei running
+    remainingMs: config.startSeconds * 1000,
+    totalMs: config.startSeconds * 1000,
+    startedAt: 0,
+    multiplier: 1, multiplierUntil: 0,
+    stats: { subs: 0, gifts: 0, bits: 0, follows: 0, raids: 0, addedMs: 0 },
+    followed: [],
+    log: [],
+  };
+}
+let config = Object.assign({}, DEFAULT_CONFIG);
+let state;
+try {
+  const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+  if (saved && saved.state) { config = Object.assign(config, saved.config || {}); state = saved.state; }
+} catch {}
+if (!state) state = freshState(config);
+
+function save() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify({ config, state })); } catch {}
+}
+function remaining() {
+  return state.status === "running" ? Math.max(0, state.endsAt - Date.now()) : state.remainingMs;
+}
+function multiplier() {
+  if (state.multiplier !== 1 && state.multiplierUntil && Date.now() > state.multiplierUntil) {
+    state.multiplier = 1; state.multiplierUntil = 0; save(); broadcast();
+  }
+  return state.multiplier || 1;
+}
+
+// ---------- Zeit hinzufügen ----------
+function addTime(ms, who, what, opts) {
+  opts = opts || {};
+  if (!ms) return 0;
+  if (state.status === "ended" && !opts.manual) return 0;
+  if (state.status === "idle" && !opts.manual && !config.countWhileIdle) return 0;
+  if (state.status === "paused" && !opts.manual && !config.countWhilePaused) return 0;
+  if (!opts.manual) ms = Math.round(ms * multiplier());
+  if (ms > 0 && config.maxTotalHours > 0) {
+    const room = config.maxTotalHours * 3600000 - state.totalMs;
+    ms = Math.max(0, Math.min(ms, room));
+    if (!ms) { logEvent(who, what + " (Obergrenze erreicht)", 0); return 0; }
+  }
+  if (ms < 0) ms = -Math.min(-ms, remaining());
+  if (state.status === "ended" && ms > 0) { // manuell wiederbeleben
+    state.status = "paused"; state.remainingMs = 0;
+  }
+  if (state.status === "running") state.endsAt += ms; else state.remainingMs += ms;
+  state.totalMs += ms;
+  if (!opts.manual) state.stats.addedMs += ms;
+  logEvent(who, what, ms);
+  popup(ms, who, what);
+  bump();
+  save(); broadcast();
+  return ms;
+}
+function logEvent(who, what, ms) {
+  state.log.unshift({ t: Date.now(), who, what, ms });
+  if (state.log.length > 40) state.log.length = 40;
+}
+
+// ---------- Steuerung ----------
+function command(cmd, arg) {
+  switch (cmd) {
+    case "start":
+      if (state.status === "idle" || state.status === "paused") {
+        const first = !state.startedAt;
+        if (first) state.startedAt = Date.now();
+        state.endsAt = Date.now() + state.remainingMs; state.status = "running";
+        logEvent("Steuerung", first ? "Start" : "Weiter", 0);
+      }
+      break;
+    case "pause":
+      if (state.status === "running") { state.remainingMs = remaining(); state.status = "paused"; logEvent("Steuerung", "Pause", 0); }
+      break;
+    case "add": addTime(arg, "Steuerung", arg >= 0 ? "Zeit hinzugefügt" : "Zeit abgezogen", { manual: true }); return;
+    case "set": {
+      const ms = Math.max(0, arg);
+      if (state.status === "running") state.endsAt = Date.now() + ms; else state.remainingMs = ms;
+      if (state.status === "ended" && ms > 0) { state.status = "paused"; state.remainingMs = ms; }
+      logEvent("Steuerung", "Zeit gesetzt auf " + S.formatDuration(ms), 0);
+      break;
+    }
+    case "happy":
+      state.multiplier = arg.factor || 1;
+      state.multiplierUntil = arg.factor > 1 && arg.ms ? Date.now() + arg.ms : 0;
+      logEvent("Steuerung", state.multiplier > 1 ? `Happy Hour x${state.multiplier}` + (arg.ms ? " für " + S.formatDuration(arg.ms) : "") : "Happy Hour aus", 0);
+      break;
+    case "config": {
+      const wasIdleUntouched = state.status === "idle" && state.totalMs === config.startSeconds * 1000 && state.remainingMs === state.totalMs;
+      config = Object.assign({}, DEFAULT_CONFIG, config, arg);
+      if (wasIdleUntouched) { state.remainingMs = state.totalMs = config.startSeconds * 1000; }
+      logEvent("Steuerung", "Einstellungen gespeichert", 0);
+      break;
+    }
+    case "reset":
+      state = freshState(config);
+      logEvent("Steuerung", "Zurückgesetzt", 0);
+      break;
+  }
+  save(); broadcast(); render();
+}
+
+// ---------- Twitch-Events von Streamer.bot ----------
+function userName(d) {
+  const u = d.user || {};
+  return u.name || u.login || d.userName || d.displayName || d.user_name || "Anonym";
+}
+function tierKey(d) {
+  if (d.isPrime || d.is_prime) return "prime";
+  const s = String(d.subTier ?? d.tier ?? d.sub_tier ?? "").toLowerCase();
+  if (s.includes("prime")) return "prime";
+  if (s.includes("3")) return "tier3";
+  if (s.includes("2")) return "tier2";
+  return "tier1";
+}
+const TIER_LABEL = { prime: "Prime", tier1: "Tier 1", tier2: "Tier 2", tier3: "Tier 3" };
+
+function onTwitch(type, d) {
+  switch (type) {
+    case "Sub": case "ReSub": {
+      const k = tierKey(d);
+      state.stats.subs++;
+      addTime(config[k] * 1000, userName(d), (type === "ReSub" ? "Resub " : "Sub ") + TIER_LABEL[k]);
+      break;
+    }
+    case "GiftSub": {
+      if (d.fromCommunitySubGift || d.fromSubBomb) return; // wird über GiftBomb gezählt
+      const k = tierKey(d);
+      state.stats.gifts++;
+      addTime(config[k] * config.giftMultiplier * 1000, d.anonymous ? "Anonym" : userName(d), "Gift Sub " + TIER_LABEL[k]);
+      break;
+    }
+    case "GiftBomb": {
+      const n = parseInt(d.total ?? d.gifts ?? d.count ?? (d.recipients ? d.recipients.length : 1), 10) || 1;
+      const k = tierKey(d);
+      state.stats.gifts += n;
+      addTime(config[k] * config.giftMultiplier * n * 1000, d.anonymous ? "Anonym" : userName(d), `${n}× Gift Sub ${TIER_LABEL[k]}`);
+      break;
+    }
+    case "Cheer": {
+      const bits = parseInt(d.bits ?? (d.message && d.message.bits) ?? 0, 10) || 0;
+      if (bits < config.bitsMin) return;
+      state.stats.bits += bits;
+      addTime(bits / 100 * config.bitsPer100 * 1000, d.anonymous ? "Anonym" : userName(d), `${bits} Bits`);
+      break;
+    }
+    case "Follow": {
+      if (!config.follow) return;
+      const id = (d.user && (d.user.id || d.user.login)) || d.userId || userName(d);
+      if (state.followed.includes(id)) return;
+      state.followed.push(id);
+      if (state.followed.length > 5000) state.followed.shift();
+      state.stats.follows++;
+      addTime(config.follow * 1000, userName(d), "Follow");
+      break;
+    }
+    case "Raid": {
+      const v = parseInt(d.viewers ?? d.viewerCount ?? d.viewer_count ?? 0, 10) || 0;
+      if (!config.raidPerViewer || v < config.raidMinViewers) return;
+      state.stats.raids++;
+      const fromName = (d.from_broadcaster_user_name) || userName(d);
+      addTime(v * config.raidPerViewer * 1000, fromName, `Raid mit ${v}`);
+      break;
+    }
+    case "ChatMessage": onChat(d); break;
+  }
+}
+
+// Chat-Befehle: !subathon oder !sa  (nur Mods + Broadcaster)
+//   !sa start | pause | weiter | add 10m | minus 5m | set 2h | happy 2 30m | happy aus
+function onChat(d) {
+  if (!config.chatCommands) return;
+  const text = String(d.text ?? (d.message && d.message.message) ?? "").trim();
+  const m = text.match(/^!(subathon|sa)\b\s*(\S+)?\s*(\S+)?\s*(\S+)?/i);
+  if (!m) return;
+  const u = d.user || (d.message ? { role: d.message.role, login: d.message.username } : {});
+  const isBroadcaster = d.broadcaster && u.login && d.broadcaster.login === u.login;
+  if (!(isBroadcaster || (u.role || 0) >= 3)) return;
+  const sub = (m[2] || "").toLowerCase();
+  const dur = S.parseDuration(m[3]);
+  if (sub === "start" || sub === "weiter" || sub === "resume") command("start");
+  else if (sub === "pause" || sub === "stop") command("pause");
+  else if ((sub === "add" || sub === "plus" || sub === "+") && dur) command("add", dur);
+  else if ((sub === "minus" || sub === "remove" || sub === "-") && dur) command("add", -dur);
+  else if (sub === "set" && dur != null) command("set", dur);
+  else if (sub === "happy") {
+    const f = parseFloat(String(m[3] || "").replace(",", "."));
+    command("happy", f > 1 ? { factor: f, ms: S.parseDuration(m[4]) || 0 } : { factor: 1 });
+  }
+}
+
+// ---------- Bus (Dock) ----------
+let client;
+function broadcast() {
+  if (client && client.ready) S.busSend(client, { type: "state", state: Object.assign({}, state, { followed: undefined, now: Date.now() }), config });
+}
+function onBus(p) {
+  if (p.type === "sync") broadcast();
+  else if (p.type === "cmd") command(p.cmd, p.arg);
+}
+
+// ---------- Darstellung ----------
+const timeEl = document.getElementById("time");
+const badge = document.getElementById("badge");
+let lastText = "";
+function render() {
+  const ms = remaining();
+  const txt = S.formatDuration(ms);
+  if (txt !== lastText) {
+    lastText = txt;
+    timeEl.innerHTML = txt.split("").map((ch) => ch === ":" ? '<span class="c">:</span>' : `<span class="d">${ch}</span>`).join("");
+  }
+  timeEl.classList.toggle("low", state.status !== "idle" && ms <= config.lowWarningSeconds * 1000);
+  document.body.classList.toggle("paused", state.status === "paused");
+  const mult = multiplier();
+  badge.className = "";
+  if (state.status === "ended") { badge.className = "ended"; badge.textContent = "Beendet"; }
+  else if (state.status === "paused") { badge.className = "paused"; badge.textContent = "Pause"; }
+  else if (mult > 1) { badge.className = "happy"; badge.textContent = "x" + mult; }
+  else if (state.status === "idle") { badge.className = "idle"; badge.textContent = "Bereit"; }
+}
+function bump() { timeEl.classList.remove("bump"); void timeEl.offsetWidth; timeEl.classList.add("bump"); }
+const popBox = document.getElementById("popups");
+function popup(ms, who, what) {
+  if (!showPopups || !ms) return;
+  const el = document.createElement("div");
+  el.className = "pop" + (ms < 0 ? " neg" : "");
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  el.innerHTML = `<span class="amt">${S.formatAdd(ms)}</span><span class="who">${esc(who)} · ${esc(what)}</span>`;
+  // vorhandene Popups nach unten schieben
+  [...popBox.children].forEach((c) => { c.style.top = (parseInt(c.style.top || "0", 10) + 40) + "px"; });
+  el.style.top = "0px";
+  popBox.prepend(el);
+  while (popBox.children.length > 5) popBox.lastChild.remove();
+  setTimeout(() => el.remove(), 5200);
+}
+
+function tick() {
+  if (state.status === "running" && state.endsAt <= Date.now()) {
+    state.status = "ended"; state.remainingMs = 0;
+    logEvent("Timer", "Subathon beendet", 0);
+    save(); broadcast();
+  }
+  render();
+}
+setInterval(tick, 250);
+setInterval(save, 5000);
+setInterval(broadcast, 15000); // Lebenszeichen für das Dock
+render();
+
+// ---------- Verbindung ----------
+const connEl = document.getElementById("conn");
+client = new S.SBClient({
+  host: params.host, port: params.port, endpoint: params.endpoint, password: params.password,
+  subscriptions: {
+    Twitch: ["Sub", "ReSub", "GiftSub", "GiftBomb", "Cheer", "Follow", "Raid", "ChatMessage"],
+    General: ["Custom"],
+    Raw: ["Action"],
+  },
+  onStatus: (s) => connEl.classList.toggle("ok", s === "connected"),
+  onReady: () => broadcast(),
+  onEvent: (msg) => {
+    const bus = S.busExtract(msg);
+    if (bus) return onBus(bus);
+    if (msg.event.source === "Twitch") onTwitch(msg.event.type, msg.data || {});
+  },
+});
+client.connect();
+</script>
+</body>
+</html>
