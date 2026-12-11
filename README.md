@@ -48,7 +48,7 @@ Oben im Dock muss „Verbunden mit Overlay“ stehen. Bei „warte auf Overlay �
 
 ## Bedienung
 
-**Dock:** Start/Pause, schnelle ±1m/5m/10m/1h-Knöpfe, freie Zeiteingabe (`15m`, `1h30m`, `2:00:00`, `45` = Minuten) zum Addieren, Abziehen oder Setzen, Happy Hour (x1,5 / x2 / x3, optional zeitbegrenzt), Statistik, Verlauf, Einstellungen.
+**Dock:** Start/Pause, Timer ausblenden (das Overlay zeigt dann einen Platzhalter, der Timer läuft im Hintergrund weiter), schnelle ±1m/5m/10m/1h-Knöpfe, freie Zeiteingabe (`15m`, `1h30m`, `2:00:00`, `45` = Minuten) zum Addieren, Abziehen oder Setzen, Happy Hour (x1,5 / x2 / x3, optional zeitbegrenzt), Statistik, Verlauf, Einstellungen.
 
 **Chat (nur Mods und Broadcaster):**
 
@@ -61,12 +61,13 @@ Oben im Dock muss „Verbunden mit Overlay“ stehen. Bei „warte auf Overlay �
 | `!sa set 2h` | Restzeit auf 2 Stunden setzen |
 | `!sa happy 2 30m` | Happy Hour x2 für 30 Minuten |
 | `!sa happy aus` | Happy Hour beenden |
+| `!sa ausblenden` / `!sa einblenden` | Zeit verstecken (Platzhalter) / wieder zeigen |
 
 Statt `!sa` geht auch `!subathon`. Die Chat-Befehle funktionieren auch ohne die Bus-Action.
 
 ## Standardwerte
 
-Alle Werte lassen sich im Dock unter *Einstellungen* ändern. Gespeichert werden sie im Overlay.
+Alle Werte lassen sich im Dock unter *Einstellungen* ändern. Zeiten gibst du dort in Minuten ein (Kommazahlen gehen, z. B. 2,5), die Höchstdauer in Stunden. Dort stellst du auch den Platzhalter ein, Standard ist `??:??:??`. Besteht er nur aus Ziffern, `?`, `:` und `-`, steht er im gleichen Raster wie die Zeit; sonst erscheint er als normaler Text, z. B. „Geheim!“. Gespeichert werden sie im Overlay.
 
 | Event | Zeit |
 |---|---|
@@ -80,7 +81,7 @@ Alle Werte lassen sich im Dock unter *Einstellungen* ändern. Gespeichert werden
 | Raid | aus (Sekunden pro Zuschauer, ab 5 Zuschauern) |
 | Max. Gesamtdauer | aus |
 
-Happy Hour wirkt nur auf Events, nicht auf manuelle Änderungen.
+Happy Hour wirkt nur auf Events, nicht auf manuelle Änderungen. Auch bei ausgeblendetem Timer erscheinen die „+5:00“-Einblendungen weiter.
 
 ## Optik per URL
 

@@ -36,6 +36,7 @@
     text-shadow: 0 0 18px color-mix(in srgb, var(--accent) 60%, transparent); white-space: nowrap; }
   #time .d { display: inline-block; width: 0.56em; text-align: center; }
   #time .c { display: inline-block; width: 0.28em; text-align: center; opacity: 0.85; }
+  #time .ph { font-size: 0.72em; letter-spacing: 0.04em; }
   #time.bump { animation: bump 0.5s ease-out; }
   #time.low { color: #ff5252; }
   body.paused #time { opacity: 0.55; }
@@ -95,6 +96,7 @@ const DEFAULT_CONFIG = {
   countWhilePaused: true,   // Events während der Pause zählen
   lowWarningSeconds: 300,   // ab hier wird die Zeit rot
   chatCommands: true,       // !subathon / !sa für Mods und Broadcaster
+  placeholder: "??:??:??",  // wird angezeigt, wenn der Timer ausgeblendet ist
 };
 
 const S = window.Subathon;
@@ -214,6 +216,10 @@ function command(cmd, arg) {
       logEvent("Steuerung", "Einstellungen gespeichert", 0);
       break;
     }
+    case "hide":
+      state.hidden = !!arg;
+      logEvent("Steuerung", state.hidden ? "Timer ausgeblendet" : "Timer eingeblendet", 0);
+      break;
     case "reset":
       state = freshState(config);
       logEvent("Steuerung", "Zurückgesetzt", 0);
@@ -305,6 +311,8 @@ function onChat(d) {
   else if ((sub === "add" || sub === "plus" || sub === "+") && dur) command("add", dur);
   else if ((sub === "minus" || sub === "remove" || sub === "-") && dur) command("add", -dur);
   else if (sub === "set" && dur != null) command("set", dur);
+  else if (sub === "ausblenden" || sub === "hide") command("hide", true);
+  else if (sub === "einblenden" || sub === "show") command("hide", false);
   else if (sub === "happy") {
     const f = parseFloat(String(m[3] || "").replace(",", "."));
     command("happy", f > 1 ? { factor: f, ms: S.parseDuration(m[4]) || 0 } : { factor: 1 });
@@ -327,12 +335,20 @@ const badge = document.getElementById("badge");
 let lastText = "";
 function render() {
   const ms = remaining();
-  const txt = S.formatDuration(ms);
+  const txt = state.hidden ? "\u0000" + (config.placeholder || "??:??:??") : S.formatDuration(ms);
   if (txt !== lastText) {
     lastText = txt;
-    timeEl.innerHTML = txt.split("").map((ch) => ch === ":" ? '<span class="c">:</span>' : `<span class="d">${ch}</span>`).join("");
+    if (state.hidden) {
+      // Platzhalter: Ziffern, ":" und "?" im gleichen Raster wie die Zeit, anderer Text normal
+      const ph = config.placeholder || "??:??:??";
+      timeEl.innerHTML = /^[\d?:\-]+$/.test(ph)
+        ? ph.split("").map((ch) => ch === ":" ? '<span class="c">:</span>' : `<span class="d">${ch}</span>`).join("")
+        : `<span class="ph">${ph.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]))}</span>`;
+    } else {
+      timeEl.innerHTML = txt.split("").map((ch) => ch === ":" ? '<span class="c">:</span>' : `<span class="d">${ch}</span>`).join("");
+    }
   }
-  timeEl.classList.toggle("low", state.status !== "idle" && ms <= config.lowWarningSeconds * 1000);
+  timeEl.classList.toggle("low", !state.hidden && state.status !== "idle" && ms <= config.lowWarningSeconds * 1000);
   document.body.classList.toggle("paused", state.status === "paused");
   const mult = multiplier();
   badge.className = "";
