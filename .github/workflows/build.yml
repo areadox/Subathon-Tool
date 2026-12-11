@@ -1,0 +1,111 @@
+name: EXE bauen
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Neue Version veröffentlichen (z. B. 0.0.1) – leer lassen für einen Test-Build"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versionsnummer bestimmen
+        id: ver
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="${{ github.event.inputs.version }}"
+            VERSION="${VERSION#v}"
+          fi
+          if [[ -n "$VERSION" ]]; then
+            if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::Version muss die Form 1.2.3 haben (war: $VERSION)"; exit 1
+            fi
+            sed -i "0,/^version = .*/s//version = \"${VERSION}\"/" Cargo.toml
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "setup_version=${VERSION:-0.0.0}" >> "$GITHUB_OUTPUT"
+          grep -m1 '^version' Cargo.toml
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Tests
+        run: cargo test --release
+
+      - name: Bauen
+        run: cargo build --release
+
+      - name: Programmordner zusammenstellen
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist\Subathon-Tool | Out-Null
+          Copy-Item target\release\Subathon-Tool.exe dist\Subathon-Tool\
+          Get-ChildItem dist\Subathon-Tool | Format-Table Name, Length
+
+      - name: Kurztest (Server startet und liefert Overlay, Dock und API aus)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:SUBATHON_TOOL_DIR = "$env:RUNNER_TEMP\subathon-test"
+          $p = Start-Process dist\Subathon-Tool\Subathon-Tool.exe -ArgumentList '--headless', '--port', '8099' -PassThru
+          try {
+            $ok = $false
+            for ($i = 0; $i -lt 20 -and -not $ok; $i++) {
+              try { $info = Invoke-RestMethod http://127.0.0.1:8099/api/info; $ok = $true } catch { Start-Sleep -Milliseconds 500 }
+            }
+            if (-not $ok) { throw "Server antwortet nicht" }
+            if ($info.app -ne 'subathon-tool') { throw "Falsche Antwort: $info" }
+            foreach ($path in '/', '/subathon.html', '/subathon-dock.html', '/subathon-core.js') {
+              $r = Invoke-WebRequest "http://127.0.0.1:8099$path" -UseBasicParsing
+              if ($r.StatusCode -ne 200 -or $r.Content.Length -lt 500) { throw "$path fehlerhaft" }
+            }
+            Invoke-RestMethod http://127.0.0.1:8099/api/state -Method Post -ContentType 'application/json' -Body '{"savedAt":1,"state":{"status":"idle"}}' | Out-Null
+            $state = Invoke-RestMethod http://127.0.0.1:8099/api/state
+            if ($state.state.status -ne 'idle') { throw "Stand wurde nicht gespeichert" }
+            "Kurztest ok (Version $($info.version))"
+          } finally {
+            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          }
+
+      - name: Inno Setup bereitstellen
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          if (-not (Test-Path $iscc)) { throw "ISCC.exe nicht gefunden" }
+          "ISCC=$iscc" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Installer bauen
+        shell: pwsh
+        run: '& $env:ISCC "/DMyAppVersion=${{ steps.ver.outputs.setup_version }}" installer\subathon-tool.iss'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Subathon-Tool-Setup
+          path: dist/Subathon-Tool-Setup.exe
+
+      - name: Release veröffentlichen
+        if: steps.ver.outputs.version != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.version }}
+          name: Subathon-Tool ${{ steps.ver.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          files: dist/Subathon-Tool-Setup.exe
+          generate_release_notes: true
