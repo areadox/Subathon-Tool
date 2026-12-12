@@ -51,7 +51,7 @@
     <button class="primary" id="btnStart">▶ Start / Weiter</button>
     <button id="btnPause">❚❚ Pause</button>
   </div>
-  <div class="row"><button id="btnHide">Timer ausblenden</button></div>
+  <div class="row"><button id="btnHide">Platzhalter zeigen</button><button id="btnInvisible">Ganz ausblenden</button></div>
 </div>
 
 <div class="card">
@@ -159,6 +159,7 @@ function flash(t) { $("msg").textContent = t; clearTimeout(flash.t); flash.t = s
 $("btnStart").onclick = () => send("start");
 $("btnPause").onclick = () => send("pause");
 $("btnHide").onclick = () => send("hide", !(st && st.hidden));
+$("btnInvisible").onclick = () => send("invisible", !(st && st.invisible));
 document.querySelectorAll("[data-add]").forEach((b) => (b.onclick = () => send("add", parseInt(b.dataset.add, 10) * 1000)));
 function durInput() {
   const ms = S.parseDuration($("dur").value);
@@ -230,15 +231,18 @@ function renderState() {
     const ms = e.ms ? `<span class="ms${e.ms < 0 ? " neg" : ""}">${S.formatAdd(e.ms)}</span>` : "";
     return `<div><span class="t">${t}</span><span>${esc(e.who)} · ${esc(e.what)}</span>${ms}</div>`;
   }).join("") || '<div style="color:var(--muted)">Noch keine Einträge</div>';
-  $("btnHide").textContent = st.hidden ? "Timer wieder anzeigen" : "Timer ausblenden";
+  $("btnHide").textContent = st.hidden ? "Zeit wieder anzeigen" : "Platzhalter zeigen";
   $("btnHide").classList.toggle("primary", !!st.hidden);
+  $("btnInvisible").textContent = st.invisible ? "Wieder einblenden" : "Ganz ausblenden";
+  $("btnInvisible").classList.toggle("primary", !!st.invisible);
   if ($("settings").open && !settingsFilled) fillSettings();
 }
 function tick() {
   if (st) {
     $("time").textContent = S.formatDuration(remaining());
     let status = STATUS[st.status] || st.status;
-    if (st.hidden) status += " · <b>ausgeblendet</b>";
+    if (st.invisible) status += " · <b>ganz ausgeblendet</b>";
+    else if (st.hidden) status += " · <b>Platzhalter</b>";
     if (st.multiplier > 1) {
       status += ` · Happy Hour x${st.multiplier}`;
       if (st.multiplierUntil) status += " noch " + S.formatDuration(Math.max(0, st.multiplierUntil - (Date.now() + clockOffset)), { short: true });

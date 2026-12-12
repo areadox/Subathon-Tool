@@ -53,7 +53,7 @@ Die Dateien aus `web/` funktionieren auch auf einem beliebigen Webserver, z. B. 
 
 ## Bedienung
 
-**Dock:** Start/Pause, Timer ausblenden (das Overlay zeigt dann einen Platzhalter, der Timer läuft im Hintergrund weiter), schnelle ±1m/5m/10m/1h-Knöpfe, freie Zeiteingabe (`15m`, `1h30m`, `2:00:00`, `45` = Minuten) zum Addieren, Abziehen oder Setzen, Happy Hour (x1,5 / x2 / x3, optional zeitbegrenzt), Statistik, Verlauf, Einstellungen.
+**Dock:** Start/Pause, *Platzhalter zeigen* (statt der Zeit steht „Gerade kein Subathon“) und *Ganz ausblenden* (das Overlay zeigt gar nichts) – in beiden Fällen läuft der Timer im Hintergrund weiter, schnelle ±1m/5m/10m/1h-Knöpfe, freie Zeiteingabe (`15m`, `1h30m`, `2:00:00`, `45` = Minuten) zum Addieren, Abziehen oder Setzen, Happy Hour (x1,5 / x2 / x3, optional zeitbegrenzt), Statistik, Verlauf, Einstellungen.
 
 **Chat (nur Mods und Broadcaster):**
 
@@ -67,6 +67,7 @@ Die Dateien aus `web/` funktionieren auch auf einem beliebigen Webserver, z. B. 
 | `!sa happy 2 30m` | Happy Hour x2 für 30 Minuten |
 | `!sa happy aus` | Happy Hour beenden |
 | `!sa ausblenden` / `!sa einblenden` | Platzhalter „Gerade kein Subathon“ zeigen / Timer wieder zeigen |
+| `!sa unsichtbar` / `!sa sichtbar` | Overlay ganz ausblenden / wieder zeigen |
 
 Statt `!sa` geht auch `!subathon`. Die Chat-Befehle funktionieren auch ohne Dock.
 
@@ -86,7 +87,7 @@ Alle Werte lassen sich im Dock unter *Einstellungen* ändern. Zeiten gibst du do
 | Raid | aus (Sekunden pro Zuschauer, ab 5 Zuschauern) |
 | Max. Gesamtdauer | aus |
 
-Happy Hour wirkt nur auf Events, nicht auf manuelle Änderungen. Bei ausgeblendetem Timer zeigt das Overlay nur den Platzhalter: keine Plakette und keine „+5:00“-Einblendungen. Events zählen trotzdem weiter.
+Happy Hour wirkt nur auf Events, nicht auf manuelle Änderungen. Mit Platzhalter zeigt das Overlay nur diesen Text: keine Plakette und keine „+5:00“-Einblendungen. Ganz ausgeblendet ist die Browserquelle leer. Events zählen in beiden Fällen weiter.
 
 ## Optik per URL
 
