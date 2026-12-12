@@ -120,3 +120,9 @@ Parameter einfach an die Overlay-URL hängen, z. B. `subathon.html?scale=1.5&acc
 Jeder Push baut über GitHub Actions die .exe und den Installer (als Artefakt). Ein Release entsteht über *Actions → EXE bauen → Run workflow* mit einer Versionsnummer (z. B. `0.0.1`) oder über ein Tag `v0.0.1`.
 
 Ohne Windows lässt sich der Server zum Testen auch so starten: `cargo run -- --headless --port 8095`.
+
+## Lizenz
+
+Copyright (C) 2026 areadox
+
+Subathon-Tool ist freie Software: Sie dürfen es unter den Bedingungen der **GNU General Public License, Version 3** oder (nach Ihrer Wahl) jeder späteren Version weitergeben und verändern – auch gewerblich. Wer eine veränderte Version weitergibt, muss deren Quellcode ebenfalls unter der GPL offenlegen. Subathon-Tool wird ohne jede Gewährleistung bereitgestellt. Den vollständigen Text finden Sie in [LICENSE](LICENSE).

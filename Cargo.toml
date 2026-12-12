@@ -1,6 +1,7 @@
 [package]
 name = "subathon-tool"
 version = "0.0.0" # wird beim Release-Build aus der Versionsnummer gesetzt
+license = "GPL-3.0-or-later"
 edition = "2021"
 description = "Subathon-Timer für OBS und Streamer.bot – liefert Overlay und Steuer-Dock lokal aus"
 authors = ["areadox"]
