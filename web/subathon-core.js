@@ -221,6 +221,120 @@
     on(h) { this.handlers.push(h); }
   }
 
+  // ---------- Sprachen ----------
+  // Einstellung "auto" folgt der Sprache des Browsers bzw. von OBS (Deutsch, sonst Englisch).
+  const I18N = {
+    de: {
+      // Overlay
+      badgeEnded: "Beendet", badgePaused: "Pause", badgeIdle: "Bereit",
+      placeholder: "Gerade kein Subathon",
+      anonymous: "Anonym", control: "Steuerung", timer: "Timer",
+      evSub: "Sub {tier}", evResub: "Resub {tier}", evGift: "Gift Sub {tier}", evGiftBomb: "{n}× Gift Sub {tier}",
+      evBits: "{n} Bits", evFollow: "Follow", evRaid: "Raid mit {n}", evCap: "{what} (Obergrenze erreicht)",
+      logStart: "Start", logResume: "Weiter", logPause: "Pause", logAdded: "Zeit hinzugefügt", logRemoved: "Zeit abgezogen",
+      logSet: "Zeit gesetzt auf {d}", logHappyOn: "Happy Hour x{f}", logHappyOnFor: "Happy Hour x{f} für {d}", logHappyOff: "Happy Hour aus",
+      logSettings: "Einstellungen gespeichert", logReset: "Zurückgesetzt", logPlaceholder: "Platzhalter angezeigt",
+      logShown: "Timer eingeblendet", logInvisible: "Overlay ganz ausgeblendet", logVisible: "Overlay wieder eingeblendet",
+      logEnded: "Subathon beendet",
+      // Dock
+      dockTitle: "Subathon-Steuerung",
+      connSb: "Verbinde mit Streamer.bot …", btnStart: "▶ Start / Weiter", btnPause: "❚❚ Pause",
+      btnPlaceholder: "Platzhalter zeigen", btnShowTime: "Zeit wieder anzeigen", btnInvisible: "Ganz ausblenden", btnVisible: "Wieder einblenden",
+      hAdjust: "Zeit anpassen", durPh: "z. B. 15m, 1h30m, 2:00:00", btnSet: "Setzen",
+      hHappy: "Happy Hour", hhDurPh: "Dauer, z. B. 30m (leer = bis aus)", btnHappyOn: "Starten", btnHappyOff: "Beenden",
+      hStats: "Statistik", stSubs: "Subs", stGifts: "Gifts", stBits: "Bits", stFollows: "Follows", stRaids: "Raids", stAdded: "durch Events",
+      totalSoFar: "Gesamtdauer bisher: {d}", totalMax: " von max. {h} h",
+      hLog: "Verlauf", logEmpty: "Noch keine Einträge",
+      hSb: "Streamer.bot-Verbindung", sbHost: "Adresse", sbPort: "Port", sbEndpoint: "Endpoint", sbPassword: "Passwort (falls gesetzt)",
+      btnSbSave: "Verbindung speichern", sbHint: "Standard in Streamer.bot: 127.0.0.1, Port 8080, Endpoint „/“ (Servers/Clients → WebSocket Server).",
+      hSettings: "Einstellungen", cfgLang: "Sprache / Language", langAuto: "Automatisch", cfgStart: "Startzeit (Min.)", cfgMax: "Max. Gesamtdauer (h, 0 = aus)",
+      cfgPrime: "Prime-Sub (Min.)", cfgT1: "Tier-1-Sub (Min.)", cfgT2: "Tier-2-Sub (Min.)", cfgT3: "Tier-3-Sub (Min.)",
+      cfgGift: "Gift-Faktor", cfgBits: "pro 100 Bits (Min.)", cfgBitsMin: "Bits-Minimum", cfgFollow: "Follow (Min., 0 = aus)",
+      cfgRaid: "Raid pro Zuschauer (Min.)", cfgRaidMin: "Raid ab Zuschauern", cfgLow: "Rot ab (Min.)",
+      cfgIdle: "Zählen vor Start", cfgPaused: "Zählen in Pause", cfgChat: "Chat-Befehle (!sa)", cfgPlaceholder: "Platzhalter-Text",
+      btnSave: "Einstellungen speichern", btnReset: "Timer zurücksetzen", btnResetConfirm: "Wirklich? Nochmal klicken",
+      resetHint: "Zurücksetzen stellt den Timer auf die Startzeit und löscht Statistik und Verlauf. Zur Sicherheit zweimal klicken.",
+      stIdle: "Bereit – noch nicht gestartet", stRunning: "<b>Läuft</b>", stPaused: "Pausiert", stEnded: "Beendet",
+      stInvisible: " · <b>ganz ausgeblendet</b>", stPlaceholder: " · <b>Platzhalter</b>", stHappy: " · Happy Hour x{f}", stHappyLeft: " noch {d}",
+      noApp: "Keine Verbindung zum Subathon-Tool", noSb: "Keine Verbindung zu Streamer.bot",
+      badDur: "Zeitangabe nicht verstanden (Beispiele: 15m, 1h30m, 2:00:00, 45)", badHhDur: "Dauer nicht verstanden",
+      saved: "Gespeichert", savedReconnect: "Gespeichert – Overlay verbindet sich neu", saveFailed: "Speichern fehlgeschlagen",
+      appDown: "Subathon-Tool nicht erreichbar – läuft das Programm?", waitOverlayApp: "Warte auf Overlay (Browserquelle in OBS aktiv?) …",
+      waitOverlaySb: "Streamer.bot verbunden – warte auf Overlay …", overlayButSb: "Overlay läuft, aber {x}",
+      connOk: "Verbunden mit Overlay", connOkApp: "Verbunden mit Overlay und Streamer.bot",
+      sbConnecting: "Verbinde mit Streamer.bot …", sbDisconnected: "Streamer.bot nicht erreichbar (WebSocket-Server an?)",
+      sbAuthMissing: "Streamer.bot verlangt ein Passwort", sbAuthMissingUrl: "Streamer.bot verlangt ein Passwort (?password=… an die Dock-URL hängen)",
+      sbAuthFailed: "Streamer.bot-Passwort falsch",
+    },
+    en: {
+      badgeEnded: "Ended", badgePaused: "Paused", badgeIdle: "Ready",
+      placeholder: "No subathon right now",
+      anonymous: "Anonymous", control: "Control", timer: "Timer",
+      evSub: "Sub {tier}", evResub: "Resub {tier}", evGift: "Gift Sub {tier}", evGiftBomb: "{n}× Gift Sub {tier}",
+      evBits: "{n} Bits", evFollow: "Follow", evRaid: "Raid with {n}", evCap: "{what} (limit reached)",
+      logStart: "Start", logResume: "Resume", logPause: "Pause", logAdded: "Time added", logRemoved: "Time removed",
+      logSet: "Time set to {d}", logHappyOn: "Happy hour x{f}", logHappyOnFor: "Happy hour x{f} for {d}", logHappyOff: "Happy hour off",
+      logSettings: "Settings saved", logReset: "Reset", logPlaceholder: "Placeholder shown",
+      logShown: "Timer shown", logInvisible: "Overlay hidden completely", logVisible: "Overlay shown again",
+      logEnded: "Subathon ended",
+      dockTitle: "Subathon control",
+      connSb: "Connecting to Streamer.bot …", btnStart: "▶ Start / Resume", btnPause: "❚❚ Pause",
+      btnPlaceholder: "Show placeholder", btnShowTime: "Show time again", btnInvisible: "Hide completely", btnVisible: "Show again",
+      hAdjust: "Adjust time", durPh: "e.g. 15m, 1h30m, 2:00:00", btnSet: "Set",
+      hHappy: "Happy hour", hhDurPh: "Duration, e.g. 30m (empty = until off)", btnHappyOn: "Start", btnHappyOff: "Stop",
+      hStats: "Statistics", stSubs: "Subs", stGifts: "Gifts", stBits: "Bits", stFollows: "Follows", stRaids: "Raids", stAdded: "from events",
+      totalSoFar: "Total so far: {d}", totalMax: " of max. {h} h",
+      hLog: "History", logEmpty: "No entries yet",
+      hSb: "Streamer.bot connection", sbHost: "Address", sbPort: "Port", sbEndpoint: "Endpoint", sbPassword: "Password (if set)",
+      btnSbSave: "Save connection", sbHint: "Streamer.bot default: 127.0.0.1, port 8080, endpoint “/” (Servers/Clients → WebSocket Server).",
+      hSettings: "Settings", cfgLang: "Sprache / Language", langAuto: "Automatic", cfgStart: "Start time (min)", cfgMax: "Max. total duration (h, 0 = off)",
+      cfgPrime: "Prime sub (min)", cfgT1: "Tier 1 sub (min)", cfgT2: "Tier 2 sub (min)", cfgT3: "Tier 3 sub (min)",
+      cfgGift: "Gift factor", cfgBits: "per 100 bits (min)", cfgBitsMin: "Minimum bits", cfgFollow: "Follow (min, 0 = off)",
+      cfgRaid: "Raid per viewer (min)", cfgRaidMin: "Raid from viewers", cfgLow: "Red below (min)",
+      cfgIdle: "Count before start", cfgPaused: "Count while paused", cfgChat: "Chat commands (!sa)", cfgPlaceholder: "Placeholder text",
+      btnSave: "Save settings", btnReset: "Reset timer", btnResetConfirm: "Sure? Click again",
+      resetHint: "Reset sets the timer back to the start time and clears statistics and history. Click twice to be safe.",
+      stIdle: "Ready – not started yet", stRunning: "<b>Running</b>", stPaused: "Paused", stEnded: "Ended",
+      stInvisible: " · <b>hidden completely</b>", stPlaceholder: " · <b>placeholder</b>", stHappy: " · Happy hour x{f}", stHappyLeft: " {d} left",
+      noApp: "No connection to Subathon-Tool", noSb: "No connection to Streamer.bot",
+      badDur: "Time not understood (examples: 15m, 1h30m, 2:00:00, 45)", badHhDur: "Duration not understood",
+      saved: "Saved", savedReconnect: "Saved – overlay is reconnecting", saveFailed: "Saving failed",
+      appDown: "Subathon-Tool not reachable – is the program running?", waitOverlayApp: "Waiting for overlay (browser source active in OBS?) …",
+      waitOverlaySb: "Streamer.bot connected – waiting for overlay …", overlayButSb: "Overlay running, but {x}",
+      connOk: "Connected to overlay", connOkApp: "Connected to overlay and Streamer.bot",
+      sbConnecting: "Connecting to Streamer.bot …", sbDisconnected: "Streamer.bot not reachable (WebSocket server on?)",
+      sbAuthMissing: "Streamer.bot requires a password", sbAuthMissingUrl: "Streamer.bot requires a password (add ?password=… to the dock URL)",
+      sbAuthFailed: "Wrong Streamer.bot password",
+    },
+  };
+  function resolveLang(pref) {
+    if (pref === "de" || pref === "en") return pref;
+    const nav = (navigator.languages && navigator.languages[0]) || navigator.language || "de";
+    return /^de\b/i.test(nav) ? "de" : "en";
+  }
+  function t(lang, key, vars) {
+    let s = (I18N[lang] && I18N[lang][key]) ?? I18N.de[key] ?? key;
+    if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] === undefined ? m : tx(lang, vars[k])));
+    return s;
+  }
+  // Text aus dem Verlauf: fertiger Text (ältere Einträge) oder [Schlüssel, Werte]
+  function tx(lang, x) {
+    if (Array.isArray(x)) return t(lang, x[0], x[1]);
+    return x == null ? "" : String(x);
+  }
+  // Seitentexte mit data-i18n / data-i18n-ph / data-i18n-html übersetzen
+  function applyI18n(lang, root) {
+    (root || document).querySelectorAll("[data-i18n]").forEach((el) => (el.textContent = t(lang, el.dataset.i18n)));
+    (root || document).querySelectorAll("[data-i18n-html]").forEach((el) => (el.innerHTML = t(lang, el.dataset.i18nHtml)));
+    (root || document).querySelectorAll("[data-i18n-ph]").forEach((el) => (el.placeholder = t(lang, el.dataset.i18nPh)));
+    document.documentElement.lang = lang;
+  }
+  // Ist der Platzhalter einer der Standardtexte, wird er in der aktuellen Sprache gezeigt
+  const DEFAULT_PLACEHOLDERS = ["", "??:??:??", I18N.de.placeholder, I18N.en.placeholder];
+  function placeholderText(lang, custom) {
+    return DEFAULT_PLACEHOLDERS.includes(custom || "") ? I18N[lang].placeholder : custom;
+  }
+
   // ---------- Zeit-Hilfen ----------
   // Akzeptiert: "10m", "1h30m", "90s", "2h", "1:30:00", "45:00", "5" (= Minuten), "1,5h"
   function parseDuration(input) {
@@ -288,5 +402,5 @@
     } catch { return params; }
   }
 
-  global.Subathon = { SBClient, Bus, App, busSend, busExtract, parseDuration, formatDuration, formatAdd, urlParams, sbSettings, sha256b64, BUS_ACTION };
+  global.Subathon = { I18N, resolveLang, t, tx, applyI18n, placeholderText, SBClient, Bus, App, busSend, busExtract, parseDuration, formatDuration, formatAdd, urlParams, sbSettings, sha256b64, BUS_ACTION };
 })(window);

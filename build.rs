@@ -35,11 +35,15 @@ fn main() {
     res.set_icon_with_id("assets/icon.ico", "1");
     res.set_language(0x0407); // Deutsch
     res.set("ProductName", "Subathon-Tool");
-    res.set("FileDescription", "Subathon-Tool - Subathon-Timer für OBS und Streamer.bot");
+    res.set(
+        "FileDescription",
+        "Subathon-Tool - Subathon-Timer für OBS und Streamer.bot",
+    );
     res.set("CompanyName", "areadox");
     res.set("LegalCopyright", "Copyright (C) 2026 areadox");
     res.set("OriginalFilename", "Subathon-Tool.exe");
     res.set("InternalName", "Subathon-Tool");
     res.set_manifest(MANIFEST);
-    res.compile().expect("Windows-Ressourcen konnten nicht eingebettet werden");
+    res.compile()
+        .expect("Windows-Ressourcen konnten nicht eingebettet werden");
 }

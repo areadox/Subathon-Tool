@@ -1,6 +1,7 @@
 //! Updates über GitHub Releases: neues Setup laden und still installieren.
 
 use crate::config::{APP_NAME, APP_VERSION, GITHUB_REPO, SETUP_ASSET};
+use crate::lang::tr;
 use anyhow::{anyhow, bail, Context, Result};
 use std::os::windows::process::CommandExt;
 use std::time::Duration;
@@ -22,8 +23,16 @@ fn agent() -> ureq::Agent {
 
 /// "v1.2.3" → (1, 2, 3); Unlesbares zählt als 0.0.0
 pub fn parse_version(s: &str) -> (u32, u32, u32) {
-    let mut it = s.trim().trim_start_matches(['v', 'V']).split('.').map(|p| p.trim().parse::<u32>().unwrap_or(0));
-    (it.next().unwrap_or(0), it.next().unwrap_or(0), it.next().unwrap_or(0))
+    let mut it = s
+        .trim()
+        .trim_start_matches(['v', 'V'])
+        .split('.')
+        .map(|p| p.trim().parse::<u32>().unwrap_or(0));
+    (
+        it.next().unwrap_or(0),
+        it.next().unwrap_or(0),
+        it.next().unwrap_or(0),
+    )
 }
 
 pub fn check() -> Result<Option<UpdateInfo>> {
@@ -45,10 +54,19 @@ pub fn check() -> Result<Option<UpdateInfo>> {
     let asset = data["assets"]
         .as_array()
         .and_then(|a| a.iter().find(|x| x["name"].as_str() == Some(SETUP_ASSET)))
-        .with_context(|| format!("Version {tag} enthält kein {SETUP_ASSET}."))?;
+        .with_context(|| {
+            if crate::lang::english() {
+                format!("Version {tag} does not contain {SETUP_ASSET}.")
+            } else {
+                format!("Version {tag} enthält kein {SETUP_ASSET}.")
+            }
+        })?;
     Ok(Some(UpdateInfo {
         version: tag.trim_start_matches(['v', 'V']).to_string(),
-        url: asset["browser_download_url"].as_str().unwrap_or_default().to_string(),
+        url: asset["browser_download_url"]
+            .as_str()
+            .unwrap_or_default()
+            .to_string(),
         size: asset["size"].as_u64(),
         notes: data["body"].as_str().unwrap_or_default().trim().to_string(),
     }))
@@ -74,16 +92,27 @@ pub fn download_and_run(info: &UpdateInfo) -> Result<()> {
         }
     }
     if let Some(e) = last_err {
-        return Err(e.context("Download nach 3 Versuchen fehlgeschlagen"));
+        return Err(e.context(tr(
+            "Download nach 3 Versuchen fehlgeschlagen",
+            "Download failed after 3 attempts",
+        )));
     }
 
     const DETACHED_PROCESS: u32 = 0x0000_0008;
     const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
     std::process::Command::new(&setup)
-        .args(["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/UPDATE=1"])
+        .args([
+            "/VERYSILENT",
+            "/SUPPRESSMSGBOXES",
+            "/NORESTART",
+            "/UPDATE=1",
+        ])
         .creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP)
         .spawn()
-        .context("Setup konnte nicht gestartet werden")?;
+        .context(tr(
+            "Setup konnte nicht gestartet werden",
+            "Setup could not be started",
+        ))?;
     crate::log(&format!("Setup für Version {} gestartet.", info.version));
     Ok(())
 }
@@ -92,13 +121,20 @@ fn download(info: &UpdateInfo, setup: &std::path::Path) -> Result<()> {
     let resp = agent().get(&info.url).call().map_err(|e| anyhow!("{e}"))?;
     {
         let mut file = std::fs::File::create(setup)?;
-        std::io::copy(&mut resp.into_reader(), &mut file).context("Download abgebrochen")?;
+        std::io::copy(&mut resp.into_reader(), &mut file)
+            .context(tr("Download abgebrochen", "Download aborted"))?;
     }
     let size = std::fs::metadata(setup)?.len();
     let mut head = [0u8; 2];
     std::io::Read::read_exact(&mut std::fs::File::open(setup)?, &mut head)?;
     if size == 0 || info.size.is_some_and(|s| s != size) || &head != b"MZ" {
-        bail!("Der Download ist unvollständig oder beschädigt.");
+        bail!(
+            "{}",
+            tr(
+                "Der Download ist unvollständig oder beschädigt.",
+                "The download is incomplete or damaged."
+            )
+        );
     }
     Ok(())
 }

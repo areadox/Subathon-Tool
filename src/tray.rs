@@ -1,28 +1,32 @@
 //! Symbol im Infobereich der Taskleiste mit Menü; startet den lokalen Server.
 
 use crate::config::{self, Config, APP_NAME, APP_VERSION};
+use crate::lang::tr;
 use crate::server::Server;
-use crate::win::{self, copy_into, wide};
 use crate::update;
+use crate::win::{self, copy_into, wide};
 use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
-use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HWND, LPARAM, LRESULT, POINT, WPARAM};
+use windows_sys::Win32::Foundation::{
+    CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HWND, LPARAM, LRESULT, POINT, WPARAM,
+};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Threading::CreateMutexW;
 use windows_sys::Win32::UI::Shell::{
-    Shell_NotifyIconW, NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_TIP, NIIF_ERROR, NIIF_INFO, NIM_ADD, NIM_DELETE, NIM_MODIFY,
-    NOTIFYICONDATAW,
+    Shell_NotifyIconW, NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_TIP, NIIF_ERROR, NIIF_INFO, NIM_ADD,
+    NIM_DELETE, NIM_MODIFY, NOTIFYICONDATAW,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DispatchMessageW, GetCursorPos,
-    GetMessageW, GetSystemMetrics, LoadIconW, LoadImageW, PostMessageW, PostQuitMessage, RegisterClassW,
-    RegisterWindowMessageW, SetForegroundWindow, SetMenuDefaultItem, TrackPopupMenu, TranslateMessage, HICON, HMENU,
-    IDI_APPLICATION, IMAGE_ICON, LR_DEFAULTCOLOR, MF_CHECKED, MF_GRAYED, MF_SEPARATOR, MF_STRING, MF_UNCHECKED, MSG,
-    SM_CXSMICON, SM_CYSMICON, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, WM_APP, WM_CONTEXTMENU, WM_LBUTTONDBLCLK,
-    WM_NULL, WM_RBUTTONUP, WNDCLASSW,
+    AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DispatchMessageW,
+    GetCursorPos, GetMessageW, GetSystemMetrics, LoadIconW, LoadImageW, PostMessageW,
+    PostQuitMessage, RegisterClassW, RegisterWindowMessageW, SetForegroundWindow,
+    SetMenuDefaultItem, TrackPopupMenu, TranslateMessage, HICON, HMENU, IDI_APPLICATION,
+    IMAGE_ICON, LR_DEFAULTCOLOR, MF_CHECKED, MF_GRAYED, MF_SEPARATOR, MF_STRING, MF_UNCHECKED, MSG,
+    SM_CXSMICON, SM_CYSMICON, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, WM_APP, WM_CONTEXTMENU,
+    WM_LBUTTONDBLCLK, WM_NULL, WM_RBUTTONUP, WNDCLASSW,
 };
 
 const WM_TRAY: u32 = WM_APP + 1;
@@ -82,7 +86,11 @@ pub fn notice(title: &str, text: &str, error: bool) {
     if hwnd == 0 {
         return;
     }
-    let ptr = Box::into_raw(Box::new(Notice { title: title.into(), text: text.into(), error }));
+    let ptr = Box::into_raw(Box::new(Notice {
+        title: title.into(),
+        text: text.into(),
+        error,
+    }));
     if unsafe { PostMessageW(hwnd as HWND, WM_NOTICE, 0, ptr as LPARAM) } == 0 {
         drop(unsafe { Box::from_raw(ptr) });
     }
@@ -170,7 +178,12 @@ unsafe fn item(menu: HMENU, flags: u32, id: usize, text: &str) {
 }
 
 unsafe fn check(menu: HMENU, id: usize, text: &str, on: bool) {
-    item(menu, MF_STRING | if on { MF_CHECKED } else { MF_UNCHECKED }, id, text);
+    item(
+        menu,
+        MF_STRING | if on { MF_CHECKED } else { MF_UNCHECKED },
+        id,
+        text,
+    );
 }
 
 unsafe fn separator(menu: HMENU) {
@@ -181,25 +194,81 @@ fn show_menu(hwnd: HWND) {
     let c = cfg();
     let cmd = unsafe {
         let menu = CreatePopupMenu();
-        item(menu, MF_STRING | MF_GRAYED, 1, &format!("{APP_NAME} {APP_VERSION}"));
+        item(
+            menu,
+            MF_STRING | MF_GRAYED,
+            1,
+            &format!("{APP_NAME} {APP_VERSION}"),
+        );
         separator(menu);
-        item(menu, MF_STRING, ID_DOCK, "Steuerung im Browser öffnen");
-        item(menu, MF_STRING, ID_HELP, "Einrichtung && Links …");
-        item(menu, MF_STRING, ID_COPY_OVERLAY, "Overlay-Link kopieren");
-        item(menu, MF_STRING, ID_COPY_DOCK, "Dock-Link kopieren");
+        item(
+            menu,
+            MF_STRING,
+            ID_DOCK,
+            tr("Steuerung im Browser öffnen", "Open control in browser"),
+        );
+        item(
+            menu,
+            MF_STRING,
+            ID_HELP,
+            tr("Einrichtung && Links …", "Setup && links …"),
+        );
+        item(
+            menu,
+            MF_STRING,
+            ID_COPY_OVERLAY,
+            tr("Overlay-Link kopieren", "Copy overlay link"),
+        );
+        item(
+            menu,
+            MF_STRING,
+            ID_COPY_DOCK,
+            tr("Dock-Link kopieren", "Copy dock link"),
+        );
         SetMenuDefaultItem(menu, ID_HELP as u32, 0);
         separator(menu);
-        check(menu, ID_AUTOSTART, "Mit Windows starten", win::autostart_enabled());
-        item(menu, MF_STRING, ID_UPDATE, "Nach Updates suchen …");
-        check(menu, ID_AUTOUPDATE, "Automatisch nach Updates suchen", c.auto_update_check);
-        item(menu, MF_STRING, ID_FOLDER, "Datenordner öffnen");
+        check(
+            menu,
+            ID_AUTOSTART,
+            tr("Mit Windows starten", "Start with Windows"),
+            win::autostart_enabled(),
+        );
+        item(
+            menu,
+            MF_STRING,
+            ID_UPDATE,
+            tr("Nach Updates suchen …", "Check for updates …"),
+        );
+        check(
+            menu,
+            ID_AUTOUPDATE,
+            tr(
+                "Automatisch nach Updates suchen",
+                "Check for updates automatically",
+            ),
+            c.auto_update_check,
+        );
+        item(
+            menu,
+            MF_STRING,
+            ID_FOLDER,
+            tr("Datenordner öffnen", "Open data folder"),
+        );
         separator(menu);
-        item(menu, MF_STRING, ID_QUIT, "Beenden");
+        item(menu, MF_STRING, ID_QUIT, tr("Beenden", "Quit"));
 
         let mut pt = POINT { x: 0, y: 0 };
         GetCursorPos(&mut pt);
         SetForegroundWindow(hwnd);
-        let cmd = TrackPopupMenu(menu, TPM_RIGHTBUTTON | TPM_RETURNCMD | TPM_NONOTIFY, pt.x, pt.y, 0, hwnd, null());
+        let cmd = TrackPopupMenu(
+            menu,
+            TPM_RIGHTBUTTON | TPM_RETURNCMD | TPM_NONOTIFY,
+            pt.x,
+            pt.y,
+            0,
+            hwnd,
+            null(),
+        );
         PostMessageW(hwnd, WM_NULL, 0, 0);
         DestroyMenu(menu);
         cmd
@@ -209,12 +278,12 @@ fn show_menu(hwnd: HWND) {
     }
 }
 
-fn copy_link(path: &str, what: &str) {
+fn copy_link(path: &str, title: &str) {
     let url = format!("{}{path}", state().base_url);
     if win::set_clipboard(&url) {
-        notice(&format!("{what} kopiert"), &url, false);
+        notice(title, &url, false);
     } else {
-        notice("Kopieren fehlgeschlagen", &url, true);
+        notice(tr("Kopieren fehlgeschlagen", "Copying failed"), &url, true);
     }
 }
 
@@ -223,12 +292,27 @@ fn handle_command(id: usize) {
     match id {
         ID_DOCK => win::open(&format!("{base}/subathon-dock.html")),
         ID_HELP => win::open(&format!("{base}/")),
-        ID_COPY_OVERLAY => copy_link("/subathon.html", "Overlay-Link"),
-        ID_COPY_DOCK => copy_link("/subathon-dock.html", "Dock-Link"),
+        ID_COPY_OVERLAY => copy_link(
+            "/subathon.html",
+            tr("Overlay-Link kopiert", "Overlay link copied"),
+        ),
+        ID_COPY_DOCK => copy_link(
+            "/subathon-dock.html",
+            tr("Dock-Link kopiert", "Dock link copied"),
+        ),
         ID_AUTOSTART => {
             let on = !win::autostart_enabled();
             if let Err(e) = win::set_autostart(on) {
-                win::message(&format!("Autostart konnte nicht geändert werden:\n{e}"), true);
+                win::message(
+                    &format!(
+                        "{}\n{e}",
+                        tr(
+                            "Autostart konnte nicht geändert werden:",
+                            "Could not change autostart:"
+                        )
+                    ),
+                    true,
+                );
             }
         }
         ID_UPDATE => update_check(false),
@@ -260,16 +344,32 @@ fn update_check(silent: bool) {
                 if silent && cfg().skipped_version == info.version {
                     return;
                 }
-                let mut text = format!("Version {} ist verfügbar (installiert: {APP_VERSION}).", info.version);
+                let mut text = if crate::lang::english() {
+                    format!(
+                        "Version {} is available (installed: {APP_VERSION}).",
+                        info.version
+                    )
+                } else {
+                    format!(
+                        "Version {} ist verfügbar (installiert: {APP_VERSION}).",
+                        info.version
+                    )
+                };
                 if !info.notes.is_empty() {
                     let notes: String = info.notes.chars().take(600).collect();
                     text.push_str(&format!("\n\n{notes}"));
                 }
-                text.push_str("\n\nJetzt installieren? Das Subathon-Tool startet danach neu; der Timer läuft weiter.");
+                text.push_str(tr(
+                    "\n\nJetzt installieren? Das Subathon-Tool startet danach neu; der Timer läuft weiter.",
+                    "\n\nInstall now? Subathon-Tool restarts afterwards; the timer keeps running.",
+                ));
                 if win::ask(&text) {
                     match update::download_and_run(&info) {
                         Ok(()) => quit(),
-                        Err(e) => win::message(&format!("Update fehlgeschlagen:\n{e:#}"), true),
+                        Err(e) => win::message(
+                            &format!("{}\n{e:#}", tr("Update fehlgeschlagen:", "Update failed:")),
+                            true,
+                        ),
                     }
                 } else if silent {
                     update_cfg(|c| c.skipped_version = info.version.clone());
@@ -277,13 +377,28 @@ fn update_check(silent: bool) {
             }
             Ok(None) => {
                 if !silent {
-                    win::message(&format!("Sie verwenden die neueste Version ({APP_VERSION})."), false);
+                    win::message(
+                        &format!(
+                            "{} ({APP_VERSION}).",
+                            tr(
+                                "Sie verwenden die neueste Version",
+                                "You are using the latest version"
+                            )
+                        ),
+                        false,
+                    );
                 }
             }
             Err(e) => {
                 crate::log(&format!("Update-Prüfung: {e:#}"));
                 if !silent {
-                    win::message(&format!("Update-Prüfung fehlgeschlagen:\n{e:#}"), true);
+                    win::message(
+                        &format!(
+                            "{}\n{e:#}",
+                            tr("Update-Prüfung fehlgeschlagen:", "Update check failed:")
+                        ),
+                        true,
+                    );
                 }
             }
         }
@@ -354,8 +469,13 @@ fn create_window() -> Option<HWND> {
 
 pub fn run(after_update: bool) -> i32 {
     let cfg = Arc::new(Mutex::new(config::load()));
+    crate::lang::set(&cfg.lock().unwrap().language);
     let port = cfg.lock().unwrap().port;
-    let wait = if after_update { Duration::from_secs(20) } else { Duration::ZERO };
+    let wait = if after_update {
+        Duration::from_secs(20)
+    } else {
+        Duration::ZERO
+    };
     if !single_instance(wait) {
         // Läuft schon (z. B. erneut über das Startmenü gestartet): Einrichtungsseite öffnen
         win::open(&format!("http://127.0.0.1:{port}/"));
@@ -375,11 +495,19 @@ pub fn run(after_update: bool) -> i32 {
             Err(e) => {
                 crate::log(&format!("{e:#}"));
                 win::message(
-                    &format!(
-                        "Das Subathon-Tool kann nicht starten: Port {port} ist bereits belegt.\n\n\
-                         Sie können einen anderen Port in dieser Datei eintragen (\"port\"):\n{}",
-                        config::config_file().display()
-                    ),
+                    &if crate::lang::english() {
+                        format!(
+                            "Subathon-Tool cannot start: port {port} is already in use.\n\n\
+                             You can enter a different port in this file (\"port\"):\n{}",
+                            config::config_file().display()
+                        )
+                    } else {
+                        format!(
+                            "Das Subathon-Tool kann nicht starten: Port {port} ist bereits belegt.\n\n\
+                             Sie können einen anderen Port in dieser Datei eintragen (\"port\"):\n{}",
+                            config::config_file().display()
+                        )
+                    },
                     true,
                 );
                 return 1;
@@ -403,7 +531,13 @@ pub fn run(after_update: bool) -> i32 {
     });
 
     let Some(hwnd) = create_window() else {
-        win::message("Das Symbol im Infobereich konnte nicht erstellt werden.", true);
+        win::message(
+            tr(
+                "Das Symbol im Infobereich konnte nicht erstellt werden.",
+                "The notification area icon could not be created.",
+            ),
+            true,
+        );
         return 1;
     };
     HWND_VAL.store(hwnd as usize, Ordering::Relaxed);
@@ -413,7 +547,12 @@ pub fn run(after_update: bool) -> i32 {
         let auto = cfg.lock().unwrap().auto_update_check;
         thread::spawn(move || {
             if after_update {
-                notice(APP_NAME, &format!("Auf Version {APP_VERSION} aktualisiert."), false);
+                let text = if crate::lang::english() {
+                    format!("Updated to version {APP_VERSION}.")
+                } else {
+                    format!("Auf Version {APP_VERSION} aktualisiert.")
+                };
+                notice(APP_NAME, &text, false);
             } else if auto && APP_VERSION != "0.0.0" {
                 thread::sleep(Duration::from_secs(8)); // Start nicht ausbremsen
                 update_check(true);

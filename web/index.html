@@ -21,8 +21,10 @@
   button, a.btn { background: #0a6b78; border: 1px solid #0fa3b5; color: #fff; border-radius: 4px; padding: 7px 14px; font: inherit; cursor: pointer; text-decoration: none; white-space: nowrap; }
   button:hover, a.btn:hover { background: #0c7e8d; }
   .warn { color: #ffcc66; }
-  #status { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
-  #status i { width: 10px; height: 10px; border-radius: 50%; background: #4caf50; display: inline-block; }
+  .status { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+  [data-lang] { display: none; }
+  body.de [data-lang="de"], body.en [data-lang="en"] { display: block; }
+  .status i { width: 10px; height: 10px; border-radius: 50%; background: #4caf50; display: inline-block; }
   table { border-collapse: collapse; margin-top: 6px; }
   td { padding: 3px 14px 3px 0; vertical-align: top; }
   td:first-child { font-family: Consolas, monospace; color: var(--accent); white-space: nowrap; }
@@ -30,8 +32,9 @@
 </head>
 <body>
 <main>
+ <section data-lang="de">
   <h1><span>Subathon</span>-Tool</h1>
-  <p class="sub">Subathon-Timer für OBS und Streamer.bot · <span id="status"><i></i><span id="ver">läuft</span></span></p>
+  <p class="sub">Subathon-Timer für OBS und Streamer.bot · <span class="status"><i></i><span class="ver">läuft</span></span></p>
 
   <div class="card">
     <h2><b>1</b>Streamer.bot</h2>
@@ -61,6 +64,7 @@
       <li><em>Docks → Benutzerdefinierte Browser-Docks …</em>, Name „Subathon“, URL:
         <div class="url"><code class="u" data-path="/subathon-dock.html"></code><button data-copy>Kopieren</button></div></li>
       <li>Oben im Dock muss „Verbunden mit Overlay und Streamer.bot“ stehen.</li>
+      <li>Die Sprache stellst du im Dock unter <em>Einstellungen → Sprache / Language</em> um.</li>
     </ol>
     <a class="btn" href="/subathon-dock.html" target="_blank">Dock hier im Browser öffnen</a>
   </div>
@@ -76,20 +80,93 @@
       <tr><td>!sa ausblenden / !sa einblenden</td><td>Platzhalter „Gerade kein Subathon“ / Timer zeigen</td></tr>
       <tr><td>!sa unsichtbar / !sa sichtbar</td><td>Overlay ganz ausblenden / wieder zeigen</td></tr>
     </table>
+    Die englischen Befehle (z. B. <code>!sa resume</code>, <code>!sa hide</code>) funktionieren ebenfalls.
   </div>
 
   <p class="sub">Overlay-Optik per URL-Zusatz, z. B. <code>?scale=1.5&amp;accent=9b5cff</code>. Alle Optionen stehen in der README auf GitHub:
     <a href="https://github.com/areadox/Subathon-Tool" target="_blank" style="color:var(--accent)">areadox/Subathon-Tool</a></p>
+ </section>
+
+ <section data-lang="en">
+  <h1><span>Subathon</span>-Tool</h1>
+  <p class="sub">Subathon timer for OBS and Streamer.bot · <span class="status"><i></i><span class="ver">running</span></span></p>
+
+  <div class="card">
+    <h2><b>1</b>Streamer.bot</h2>
+    <ol>
+      <li>Open <em>Servers/Clients → WebSocket Server</em>.</li>
+      <li>Tick “Auto Start” and click <em>Start Server</em> (default: 127.0.0.1, port 8080).</li>
+      <li>Twitch must be connected in Streamer.bot (broadcaster account).</li>
+    </ol>
+    That is all you need in Streamer.bot. Different address, port or password: set it in the dock under <em>Streamer.bot connection</em>.
+  </div>
+
+  <div class="card">
+    <h2><b>2</b>Overlay in OBS</h2>
+    <ol>
+      <li>New source → <em>Browser</em>, URL:
+        <div class="url"><code class="u" data-path="/subathon.html"></code><button data-copy>Copy</button></div></li>
+      <li>Width <b>800</b>, height <b>400</b>.</li>
+      <li><span class="warn">Turn off “Shutdown source when not visible”</span>, otherwise events get lost.</li>
+      <li>To center it: right-click the source → <em>Transform</em> → <em>Center to Screen</em>.</li>
+      <li>Create the source only once. In other scenes, add it as a reference or use a nested scene.</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h2><b>3</b>Control as an OBS dock</h2>
+    <ol>
+      <li><em>Docks → Custom Browser Docks …</em>, name “Subathon”, URL:
+        <div class="url"><code class="u" data-path="/subathon-dock.html"></code><button data-copy>Copy</button></div></li>
+      <li>The top of the dock must say “Connected to overlay and Streamer.bot”.</li>
+      <li>Change the language in the dock under <em>Settings → Sprache / Language</em>.</li>
+    </ol>
+    <a class="btn" href="/subathon-dock.html" target="_blank">Open dock here in the browser</a>
+  </div>
+
+  <div class="card">
+    <h2>Chat commands (mods and broadcaster)</h2>
+    <table>
+      <tr><td>!sa start / !sa resume</td><td>Start / resume the timer</td></tr>
+      <tr><td>!sa pause</td><td>Pause</td></tr>
+      <tr><td>!sa add 10m / !sa minus 5m</td><td>Add / remove time</td></tr>
+      <tr><td>!sa set 2h</td><td>Set remaining time</td></tr>
+      <tr><td>!sa happy 2 30m / !sa happy off</td><td>Happy hour x2 for 30 minutes / stop</td></tr>
+      <tr><td>!sa hide / !sa show</td><td>Placeholder “No subathon right now” / show timer</td></tr>
+      <tr><td>!sa invisible / !sa visible</td><td>Hide overlay completely / show again</td></tr>
+    </table>
+    The German commands (e.g. <code>!sa weiter</code>, <code>!sa ausblenden</code>) work as well.
+  </div>
+
+  <p class="sub">Overlay look via URL options, e.g. <code>?scale=1.5&amp;accent=9b5cff</code>. All options are listed in the README on GitHub:
+    <a href="https://github.com/areadox/Subathon-Tool/blob/main/README.en.md" target="_blank" style="color:var(--accent)">areadox/Subathon-Tool</a></p>
+ </section>
 </main>
+<script src="subathon-core.js"></script>
 <script>
+  const S = window.Subathon;
+  const qs = new URLSearchParams(location.search);
+  let lang = S.resolveLang(qs.get("lang"));
+  function setLang(l) {
+    lang = l;
+    document.body.classList.remove("de", "en");
+    document.body.classList.add(lang);
+    document.documentElement.lang = lang;
+    document.title = lang === "de" ? "Subathon-Tool – Einrichtung" : "Subathon-Tool – Setup";
+  }
+  setLang(lang);
   document.querySelectorAll(".u").forEach((el) => (el.textContent = location.origin + el.dataset.path));
   document.querySelectorAll("[data-copy]").forEach((b) => (b.onclick = async () => {
     const text = b.previousElementSibling.textContent;
+    const label = b.textContent;
     try { await navigator.clipboard.writeText(text); }
     catch { const r = document.createRange(); r.selectNodeContents(b.previousElementSibling); getSelection().removeAllRanges(); getSelection().addRange(r); document.execCommand("copy"); }
-    b.textContent = "Kopiert ✓"; setTimeout(() => (b.textContent = "Kopieren"), 1500);
+    b.textContent = lang === "de" ? "Kopiert ✓" : "Copied ✓"; setTimeout(() => (b.textContent = label), 1500);
   }));
-  fetch("/api/info").then((r) => r.json()).then((j) => (document.getElementById("ver").textContent = "Version " + j.version + " läuft")).catch(() => {});
+  fetch("/api/info").then((r) => r.json()).then((j) => document.querySelectorAll(".ver").forEach((el) =>
+    (el.textContent = el.closest("[data-lang]").dataset.lang === "de" ? `Version ${j.version} läuft` : `Version ${j.version} running`))).catch(() => {});
+  // Spracheinstellung des Programms
+  if (!qs.get("lang")) fetch("/api/config").then((r) => r.json()).then((c) => setLang(S.resolveLang(c.language))).catch(() => {});
 </script>
 </body>
 </html>

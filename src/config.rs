@@ -29,6 +29,8 @@ pub struct Config {
     pub auto_update_check: bool,
     /// Version, deren Update-Hinweis weggeklickt wurde
     pub skipped_version: String,
+    /// Sprache: "auto" (Windows-Sprache), "de" oder "en"
+    pub language: String,
 }
 
 impl Default for Config {
@@ -41,6 +43,7 @@ impl Default for Config {
             sb_password: String::new(),
             auto_update_check: true,
             skipped_version: String::new(),
+            language: "auto".into(),
         }
     }
 }
@@ -75,7 +78,9 @@ pub fn state_file() -> PathBuf {
 pub fn load() -> Config {
     match std::fs::read_to_string(config_file()) {
         Ok(text) => serde_json::from_str(&text).unwrap_or_else(|e| {
-            crate::log(&format!("config.json fehlerhaft ({e}) – Standardwerte werden verwendet"));
+            crate::log(&format!(
+                "config.json fehlerhaft ({e}) – Standardwerte werden verwendet"
+            ));
             Config::default()
         }),
         Err(_) => Config::default(),
@@ -83,7 +88,10 @@ pub fn load() -> Config {
 }
 
 pub fn save(cfg: &Config) -> std::io::Result<()> {
-    write_atomic(&config_file(), serde_json::to_string_pretty(cfg)?.as_bytes())
+    write_atomic(
+        &config_file(),
+        serde_json::to_string_pretty(cfg)?.as_bytes(),
+    )
 }
 
 /// Schreibt erst in eine Hilfsdatei und benennt sie dann um – so bleibt bei einem Absturz
@@ -97,6 +105,15 @@ pub fn write_atomic(path: &std::path::Path, data: &[u8]) -> std::io::Result<()> 
     std::fs::rename(&tmp, path)
 }
 
+/// Normalisiert eine Spracheinstellung auf "auto", "de" oder "en"
+pub fn normalize_language(s: &str) -> &'static str {
+    match s.trim().to_ascii_lowercase().as_str() {
+        "de" => "de",
+        "en" => "en",
+        _ => "auto",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -108,5 +125,13 @@ mod tests {
         assert_eq!(c.sb_port, 8080);
         assert_eq!(c.sb_host, "127.0.0.1");
         assert!(c.auto_update_check);
+        assert_eq!(c.language, "auto");
+    }
+
+    #[test]
+    fn sprache_normalisieren() {
+        assert_eq!(normalize_language("EN"), "en");
+        assert_eq!(normalize_language("de"), "de");
+        assert_eq!(normalize_language("fr"), "auto");
     }
 }

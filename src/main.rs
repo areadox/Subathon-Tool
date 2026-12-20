@@ -7,6 +7,7 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod config;
+mod lang;
 mod server;
 #[cfg(windows)]
 mod tray;
@@ -22,11 +23,21 @@ use std::sync::{Arc, Mutex};
 pub fn log(msg: &str) {
     let path = config::data_dir().join("subathon-tool.log");
     let _ = std::fs::create_dir_all(config::data_dir());
-    if std::fs::metadata(&path).map(|m| m.len() > 1_000_000).unwrap_or(false) {
+    if std::fs::metadata(&path)
+        .map(|m| m.len() > 1_000_000)
+        .unwrap_or(false)
+    {
         let _ = std::fs::remove_file(&path);
     }
-    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+    {
         let _ = writeln!(f, "[{secs}] {msg}");
     }
     if cfg!(debug_assertions) || !cfg!(windows) {
@@ -50,6 +61,7 @@ fn main() {
 
     // Ohne Taskleisten-Symbol (andere Systeme oder --headless): nur der Server
     let mut cfg = config::load();
+    lang::set(&cfg.language);
     if let Some(i) = args.iter().position(|a| a == "--port") {
         if let Some(p) = args.get(i + 1).and_then(|p| p.parse().ok()) {
             cfg.port = p;
@@ -58,7 +70,12 @@ fn main() {
     let cfg = Arc::new(Mutex::new(cfg));
     match server::Server::bind(cfg) {
         Ok((server, listener)) => {
-            println!("{} {} läuft: {}", config::APP_NAME, config::APP_VERSION, server.base_url());
+            println!(
+                "{} {} läuft: {}",
+                config::APP_NAME,
+                config::APP_VERSION,
+                server.base_url()
+            );
             server.run(listener);
         }
         Err(e) => {

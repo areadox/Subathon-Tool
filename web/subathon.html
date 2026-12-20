@@ -98,7 +98,8 @@ const DEFAULT_CONFIG = {
   countWhilePaused: true,   // Events während der Pause zählen
   lowWarningSeconds: 300,   // ab hier wird die Zeit rot
   chatCommands: true,       // !subathon / !sa für Mods und Broadcaster
-  placeholder: "Gerade kein Subathon", // wird angezeigt, wenn der Timer ausgeblendet ist
+  placeholder: "",          // Platzhalter-Text; leer = Standardtext der Sprache
+  lang: "auto",             // auto | de | en
 };
 
 const S = window.Subathon;
@@ -117,6 +118,9 @@ const pos = ["center", "top", "bottom", "left"].includes(P.get("pos")) ? P.get("
 if (pos !== "left") document.body.classList.add("pos-" + pos);
 const maxPopups = pos === "center" ? 3 : 5; // in der Mitte ist in 800×400 Platz für 3
 const showPopups = P.get("popups") !== "0";
+// Sprache: ?lang=de|en in der URL hat Vorrang, sonst die Einstellung aus dem Dock
+const lang = () => S.resolveLang(P.get("lang") || config.lang);
+const L = (key, vars) => [key, vars]; // Text für Verlauf/Popups, wird erst beim Anzeigen übersetzt
 
 // ---------- Zustand ----------
 function freshState(config) {
@@ -138,7 +142,6 @@ let savedAt = 0;
 function adopt(saved) {
   if (!saved || !saved.state) return false;
   config = Object.assign({}, DEFAULT_CONFIG, saved.config || {});
-  if (config.placeholder === "??:??:??") config.placeholder = DEFAULT_CONFIG.placeholder; // alter Standard
   state = saved.state;
   savedAt = saved.savedAt || 0;
   return true;
@@ -174,7 +177,7 @@ function addTime(ms, who, what, opts) {
   if (ms > 0 && config.maxTotalHours > 0) {
     const room = config.maxTotalHours * 3600000 - state.totalMs;
     ms = Math.max(0, Math.min(ms, room));
-    if (!ms) { logEvent(who, what + " (Obergrenze erreicht)", 0); return 0; }
+    if (!ms) { logEvent(who, L("evCap", { what }), 0); return 0; }
   }
   if (ms < 0) ms = -Math.min(-ms, remaining());
   if (state.status === "ended" && ms > 0) { // manuell wiederbeleben
@@ -202,44 +205,46 @@ function command(cmd, arg) {
         const first = !state.startedAt;
         if (first) state.startedAt = Date.now();
         state.endsAt = Date.now() + state.remainingMs; state.status = "running";
-        logEvent("Steuerung", first ? "Start" : "Weiter", 0);
+        logEvent(L("control"), L(first ? "logStart" : "logResume"), 0);
       }
       break;
     case "pause":
-      if (state.status === "running") { state.remainingMs = remaining(); state.status = "paused"; logEvent("Steuerung", "Pause", 0); }
+      if (state.status === "running") { state.remainingMs = remaining(); state.status = "paused"; logEvent(L("control"), L("logPause"), 0); }
       break;
-    case "add": addTime(arg, "Steuerung", arg >= 0 ? "Zeit hinzugefügt" : "Zeit abgezogen", { manual: true }); return;
+    case "add": addTime(arg, L("control"), L(arg >= 0 ? "logAdded" : "logRemoved"), { manual: true }); return;
     case "set": {
       const ms = Math.max(0, arg);
       if (state.status === "running") state.endsAt = Date.now() + ms; else state.remainingMs = ms;
       if (state.status === "ended" && ms > 0) { state.status = "paused"; state.remainingMs = ms; }
-      logEvent("Steuerung", "Zeit gesetzt auf " + S.formatDuration(ms), 0);
+      logEvent(L("control"), L("logSet", { d: S.formatDuration(ms) }), 0);
       break;
     }
     case "happy":
       state.multiplier = arg.factor || 1;
       state.multiplierUntil = arg.factor > 1 && arg.ms ? Date.now() + arg.ms : 0;
-      logEvent("Steuerung", state.multiplier > 1 ? `Happy Hour x${state.multiplier}` + (arg.ms ? " für " + S.formatDuration(arg.ms) : "") : "Happy Hour aus", 0);
+      logEvent(L("control"), state.multiplier > 1
+        ? L(arg.ms ? "logHappyOnFor" : "logHappyOn", { f: state.multiplier, d: S.formatDuration(arg.ms || 0) })
+        : L("logHappyOff"), 0);
       break;
     case "config": {
       const wasIdleUntouched = state.status === "idle" && state.totalMs === config.startSeconds * 1000 && state.remainingMs === state.totalMs;
       config = Object.assign({}, DEFAULT_CONFIG, config, arg);
       if (wasIdleUntouched) { state.remainingMs = state.totalMs = config.startSeconds * 1000; }
-      logEvent("Steuerung", "Einstellungen gespeichert", 0);
+      logEvent(L("control"), L("logSettings"), 0);
       break;
     }
     case "hide": // Platzhalter statt Zeit
       state.hidden = !!arg;
       if (!arg) state.invisible = false;
-      logEvent("Steuerung", state.hidden ? "Platzhalter angezeigt" : "Timer eingeblendet", 0);
+      logEvent(L("control"), L(state.hidden ? "logPlaceholder" : "logShown"), 0);
       break;
     case "invisible": // Overlay ganz ausblenden
       state.invisible = !!arg;
-      logEvent("Steuerung", state.invisible ? "Overlay ganz ausgeblendet" : "Overlay wieder eingeblendet", 0);
+      logEvent(L("control"), L(state.invisible ? "logInvisible" : "logVisible"), 0);
       break;
     case "reset":
       state = freshState(config);
-      logEvent("Steuerung", "Zurückgesetzt", 0);
+      logEvent(L("control"), L("logReset"), 0);
       break;
   }
   save(); broadcast(); render();
@@ -248,7 +253,7 @@ function command(cmd, arg) {
 // ---------- Twitch-Events von Streamer.bot ----------
 function userName(d) {
   const u = d.user || {};
-  return u.name || u.login || d.userName || d.displayName || d.user_name || "Anonym";
+  return u.name || u.login || d.userName || d.displayName || d.user_name || L("anonymous");
 }
 function tierKey(d) {
   if (d.isPrime || d.is_prime) return "prime";
@@ -265,28 +270,28 @@ function onTwitch(type, d) {
     case "Sub": case "ReSub": {
       const k = tierKey(d);
       state.stats.subs++;
-      addTime(config[k] * 1000, userName(d), (type === "ReSub" ? "Resub " : "Sub ") + TIER_LABEL[k]);
+      addTime(config[k] * 1000, userName(d), L(type === "ReSub" ? "evResub" : "evSub", { tier: TIER_LABEL[k] }));
       break;
     }
     case "GiftSub": {
       if (d.fromCommunitySubGift || d.fromSubBomb) return; // wird über GiftBomb gezählt
       const k = tierKey(d);
       state.stats.gifts++;
-      addTime(config[k] * config.giftMultiplier * 1000, d.anonymous ? "Anonym" : userName(d), "Gift Sub " + TIER_LABEL[k]);
+      addTime(config[k] * config.giftMultiplier * 1000, d.anonymous ? L("anonymous") : userName(d), L("evGift", { tier: TIER_LABEL[k] }));
       break;
     }
     case "GiftBomb": {
       const n = parseInt(d.total ?? d.gifts ?? d.count ?? (d.recipients ? d.recipients.length : 1), 10) || 1;
       const k = tierKey(d);
       state.stats.gifts += n;
-      addTime(config[k] * config.giftMultiplier * n * 1000, d.anonymous ? "Anonym" : userName(d), `${n}× Gift Sub ${TIER_LABEL[k]}`);
+      addTime(config[k] * config.giftMultiplier * n * 1000, d.anonymous ? L("anonymous") : userName(d), L("evGiftBomb", { n, tier: TIER_LABEL[k] }));
       break;
     }
     case "Cheer": {
       const bits = parseInt(d.bits ?? (d.message && d.message.bits) ?? 0, 10) || 0;
       if (bits < config.bitsMin) return;
       state.stats.bits += bits;
-      addTime(bits / 100 * config.bitsPer100 * 1000, d.anonymous ? "Anonym" : userName(d), `${bits} Bits`);
+      addTime(bits / 100 * config.bitsPer100 * 1000, d.anonymous ? L("anonymous") : userName(d), L("evBits", { n: bits }));
       break;
     }
     case "Follow": {
@@ -296,7 +301,7 @@ function onTwitch(type, d) {
       state.followed.push(id);
       if (state.followed.length > 5000) state.followed.shift();
       state.stats.follows++;
-      addTime(config.follow * 1000, userName(d), "Follow");
+      addTime(config.follow * 1000, userName(d), L("evFollow"));
       break;
     }
     case "Raid": {
@@ -304,15 +309,16 @@ function onTwitch(type, d) {
       if (!config.raidPerViewer || v < config.raidMinViewers) return;
       state.stats.raids++;
       const fromName = (d.from_broadcaster_user_name) || userName(d);
-      addTime(v * config.raidPerViewer * 1000, fromName, `Raid mit ${v}`);
+      addTime(v * config.raidPerViewer * 1000, fromName, L("evRaid", { n: v }));
       break;
     }
     case "ChatMessage": onChat(d); break;
   }
 }
 
-// Chat-Befehle: !subathon oder !sa  (nur Mods + Broadcaster)
-//   !sa start | pause | weiter | add 10m | minus 5m | set 2h | happy 2 30m | happy aus
+// Chat-Befehle: !subathon oder !sa  (nur Mods + Broadcaster), deutsch und englisch
+//   !sa start | pause | weiter/resume | add 10m | minus 5m | set 2h | happy 2 30m | happy aus/off
+//   !sa ausblenden/hide | einblenden/show | unsichtbar/invisible | sichtbar/visible
 function onChat(d) {
   if (!config.chatCommands) return;
   const text = String(d.text ?? (d.message && d.message.message) ?? "").trim();
@@ -329,8 +335,8 @@ function onChat(d) {
   else if ((sub === "minus" || sub === "remove" || sub === "-") && dur) command("add", -dur);
   else if (sub === "set" && dur != null) command("set", dur);
   else if (sub === "ausblenden" || sub === "hide") command("hide", true);
-  else if (sub === "unsichtbar" || sub === "weg") command("invisible", true);
-  else if (sub === "sichtbar") command("invisible", false);
+  else if (sub === "unsichtbar" || sub === "weg" || sub === "invisible") command("invisible", true);
+  else if (sub === "sichtbar" || sub === "visible") command("invisible", false);
   else if (sub === "einblenden" || sub === "show") command("hide", false);
   else if (sub === "happy") {
     const f = parseFloat(String(m[3] || "").replace(",", "."));
@@ -356,12 +362,12 @@ const badge = document.getElementById("badge");
 let lastText = "";
 function render() {
   const ms = remaining();
-  const txt = state.hidden ? "\u0000" + (config.placeholder || DEFAULT_CONFIG.placeholder) : S.formatDuration(ms);
+  const ph = S.placeholderText(lang(), config.placeholder);
+  const txt = state.hidden ? "\u0000" + ph : S.formatDuration(ms);
   if (txt !== lastText) {
     lastText = txt;
     if (state.hidden) {
       // Platzhalter: Ziffern, ":" und "?" im gleichen Raster wie die Zeit, anderer Text normal
-      const ph = config.placeholder || DEFAULT_CONFIG.placeholder;
       timeEl.innerHTML = /^[\d?:\-]+$/.test(ph)
         ? ph.split("").map((ch) => ch === ":" ? '<span class="c">:</span>' : `<span class="d">${ch}</span>`).join("")
         : `<span class="ph">${ph.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]))}</span>`;
@@ -375,10 +381,10 @@ function render() {
   const mult = multiplier();
   badge.className = "";
   if (state.hidden) { /* Platzhalter: keine Plakette */ }
-  else if (state.status === "ended") { badge.className = "ended"; badge.textContent = "Beendet"; }
-  else if (state.status === "paused") { badge.className = "paused"; badge.textContent = "Pause"; }
+  else if (state.status === "ended") { badge.className = "ended"; badge.textContent = S.t(lang(), "badgeEnded"); }
+  else if (state.status === "paused") { badge.className = "paused"; badge.textContent = S.t(lang(), "badgePaused"); }
   else if (mult > 1) { badge.className = "happy"; badge.textContent = "x" + mult; }
-  else if (state.status === "idle") { badge.className = "idle"; badge.textContent = "Bereit"; }
+  else if (state.status === "idle") { badge.className = "idle"; badge.textContent = S.t(lang(), "badgeIdle"); }
 }
 function bump() { timeEl.classList.remove("bump"); void timeEl.offsetWidth; timeEl.classList.add("bump"); }
 const popBox = document.getElementById("popups");
@@ -387,7 +393,7 @@ function popup(ms, who, what) {
   const el = document.createElement("div");
   el.className = "pop" + (ms < 0 ? " neg" : "");
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  el.innerHTML = `<span class="amt">${S.formatAdd(ms)}</span><span class="who">${esc(who)} · ${esc(what)}</span>`;
+  el.innerHTML = `<span class="amt">${S.formatAdd(ms)}</span><span class="who">${esc(S.tx(lang(), who))} · ${esc(S.tx(lang(), what))}</span>`;
   popBox.prepend(el);
   while (popBox.children.length > maxPopups) popBox.lastChild.remove();
   setTimeout(() => el.remove(), 5200);
@@ -396,7 +402,7 @@ function popup(ms, who, what) {
 function tick() {
   if (state.status === "running" && state.endsAt <= Date.now()) {
     state.status = "ended"; state.remainingMs = 0;
-    logEvent("Timer", "Subathon beendet", 0);
+    logEvent(L("timer"), L("logEnded"), 0);
     save(); broadcast();
   }
   render();

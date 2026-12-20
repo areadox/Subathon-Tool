@@ -3,13 +3,15 @@
 use crate::config::APP_NAME;
 use std::ptr::{null, null_mut};
 use windows_sys::Win32::Foundation::{GlobalFree, HANDLE};
-use windows_sys::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData};
+use windows_sys::Win32::System::DataExchange::{
+    CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData,
+};
 use windows_sys::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
 use windows_sys::Win32::System::Ole::CF_UNICODETEXT;
 use windows_sys::Win32::UI::Shell::ShellExecuteW;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    MessageBoxW, IDYES, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONQUESTION, MB_SETFOREGROUND, MB_TOPMOST, MB_YESNO,
-    SW_SHOWNORMAL,
+    MessageBoxW, IDYES, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONQUESTION, MB_SETFOREGROUND,
+    MB_TOPMOST, MB_YESNO, SW_SHOWNORMAL,
 };
 use winreg::enums::HKEY_CURRENT_USER;
 use winreg::RegKey;
@@ -29,9 +31,18 @@ pub fn copy_into(dst: &mut [u16], s: &str) {
 }
 
 pub fn message(text: &str, error: bool) {
-    let icon = if error { MB_ICONERROR } else { MB_ICONINFORMATION };
+    let icon = if error {
+        MB_ICONERROR
+    } else {
+        MB_ICONINFORMATION
+    };
     unsafe {
-        MessageBoxW(null_mut(), wide(text).as_ptr(), wide(APP_NAME).as_ptr(), icon | MB_TOPMOST | MB_SETFOREGROUND);
+        MessageBoxW(
+            null_mut(),
+            wide(text).as_ptr(),
+            wide(APP_NAME).as_ptr(),
+            icon | MB_TOPMOST | MB_SETFOREGROUND,
+        );
     }
 }
 
@@ -49,7 +60,14 @@ pub fn ask(text: &str) -> bool {
 /// Öffnet eine Adresse oder Datei mit dem Standardprogramm (Browser, Editor …).
 pub fn open(target: &str) {
     unsafe {
-        ShellExecuteW(null_mut(), wide("open").as_ptr(), wide(target).as_ptr(), null(), null(), SW_SHOWNORMAL);
+        ShellExecuteW(
+            null_mut(),
+            wide("open").as_ptr(),
+            wide(target).as_ptr(),
+            null(),
+            null(),
+            SW_SHOWNORMAL,
+        );
     }
 }
 

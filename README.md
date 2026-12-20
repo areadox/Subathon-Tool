@@ -1,5 +1,7 @@
 # Subathon-Tool – Subathon-Timer für OBS und Streamer.bot
 
+**Deutsch** · [English](README.en.md)
+
 Ein Subathon-Countdown als OBS-Browserquelle. Subs, Gift Subs, Bits und optional Follows oder Raids verlängern den Timer automatisch. Gesteuert wird er über ein OBS-Dock oder per Chat-Befehl.
 
 ## Installation (Windows-Programm)
@@ -69,11 +71,20 @@ Die Dateien aus `web/` funktionieren auch auf einem beliebigen Webserver, z. B. 
 | `!sa ausblenden` / `!sa einblenden` | Platzhalter „Gerade kein Subathon“ zeigen / Timer wieder zeigen |
 | `!sa unsichtbar` / `!sa sichtbar` | Overlay ganz ausblenden / wieder zeigen |
 
-Statt `!sa` geht auch `!subathon`. Die Chat-Befehle funktionieren auch ohne Dock.
+Statt `!sa` geht auch `!subathon`. Die Chat-Befehle funktionieren auch ohne Dock. Die englischen Befehle (`resume`, `hide`, `show`, `invisible`, `visible`, `happy off`) gehen ebenfalls, unabhängig von der eingestellten Sprache.
+
+## Sprache
+
+Overlay, Dock, Einrichtungsseite und das Menü im Infobereich gibt es auf **Deutsch und Englisch**. Umstellen im Dock unter *Einstellungen → Sprache / Language*:
+
+- **Automatisch** (Standard): Deutsch, wenn Windows bzw. OBS auf Deutsch läuft, sonst Englisch
+- **Deutsch** oder **English**: fest eingestellt
+
+Der Verlauf im Dock wird beim Umschalten mit übersetzt. Ist der Platzhalter-Text leer, erscheint der Standardtext der Sprache („Gerade kein Subathon“ bzw. „No subathon right now“).
 
 ## Standardwerte
 
-Alle Werte lassen sich im Dock unter *Einstellungen* ändern. Zeiten gibst du dort in Minuten ein (Kommazahlen gehen, z. B. 2,5), die Höchstdauer in Stunden. Dort stellst du auch den Platzhalter ein, Standard ist „Gerade kein Subathon“. Besteht er nur aus Ziffern, `?`, `:` und `-`, steht er im gleichen Raster wie die Zeit; sonst erscheint er als normaler Text. Gespeichert werden sie zusammen mit dem Timerstand.
+Alle Werte lassen sich im Dock unter *Einstellungen* ändern. Zeiten gibst du dort in Minuten ein (Kommazahlen gehen, z. B. 2,5), die Höchstdauer in Stunden. Dort stellst du auch den Platzhalter ein; leer lassen ergibt „Gerade kein Subathon“ bzw. auf Englisch „No subathon right now“. Besteht er nur aus Ziffern, `?`, `:` und `-`, steht er im gleichen Raster wie die Zeit; sonst erscheint er als normaler Text. Gespeichert werden sie zusammen mit dem Timerstand.
 
 | Event | Zeit |
 |---|---|
@@ -102,6 +113,7 @@ Parameter einfach an die Overlay-URL hängen, z. B. `subathon.html?scale=1.5&acc
 | `pos` | Lage in der Quelle: `center` (Standard), `top` (oben mittig), `bottom` (unten mittig), `left` (oben links) |
 | `panel=0` | Ohne Hintergrund-Panel, nur Schrift |
 | `popups=0` | Keine „+5:00 · Name“-Einblendungen |
+| `lang` | Sprache nur für diese Quelle festlegen: `de` oder `en` (sonst gilt die Einstellung im Dock) |
 | `id=xyz` | Eigener Speicherplatz, falls du mal zwei getrennte Timer brauchst |
 
 ## Gut zu wissen
@@ -114,7 +126,8 @@ Parameter einfach an die Overlay-URL hängen, z. B. `subathon.html?scale=1.5&acc
 ## Entwicklung
 
 - `web/` – Overlay, Dock, Einrichtungsseite (werden in die .exe eingebettet)
-- `src/` – Rust-Programm: lokaler Server (`server.rs`), Taskleisten-Symbol (`tray.rs`), Updates (`update.rs`)
+- `src/` – Rust-Programm: lokaler Server (`server.rs`), Taskleisten-Symbol (`tray.rs`), Updates (`update.rs`), Sprache (`lang.rs`)
+- Texte der Web-Seiten stehen im Wörterbuch `I18N` in `web/subathon-core.js` (Deutsch und Englisch)
 - `installer/` – Inno-Setup-Skript
 - `streamerbot/` – C#-Action für den Betrieb ohne Programm
 
