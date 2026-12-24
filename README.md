@@ -135,6 +135,10 @@ Jeder Push baut über GitHub Actions die .exe und den Installer (als Artefakt). 
 
 Ohne Windows lässt sich der Server zum Testen auch so starten: `cargo run -- --headless --port 8095`.
 
+## Unterstützen
+
+Wenn dir das Programm hilft, freue ich mich über einen Kaffee: [ko-fi.com/areadox](https://ko-fi.com/areadox) – freiwillig und ohne Gegenleistung.
+
 ## Lizenz
 
 Copyright (C) 2026 areadox
